@@ -54,6 +54,12 @@
 .check-setting input { margin: 0; accent-color: var(--accent); }
 .settings-error { margin: 0; padding: 7px 14px; color: var(--error); font-size: 12px; }
 
+#propagation-budgets { display: grid; gap: 10px; }
+.propagation-budget { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 8px; }
+.propagation-budget label { color: var(--text); font-size: 12px; }
+.propagation-budget input[type="range"] { grid-column: 1 / -1; width: 100%; margin: 0; accent-color: var(--accent); }
+.propagation-budget input[type="number"] { width: 8ch; padding: 3px 4px; border: 1px solid var(--border); background: var(--field); color: var(--text); font: 12px var(--mono); }
+
 #kernels-panel p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.45; }
 #variant-stages { display: grid; gap: 10px; }
 #rebuild-variants { justify-self: start; }

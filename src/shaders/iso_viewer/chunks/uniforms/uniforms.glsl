@@ -3,3 +3,4 @@
 #include "./uniforms_textures"
 #include "./uniforms_shading"
 #include "./uniforms_debug"
+#include "./uniforms_propagation"

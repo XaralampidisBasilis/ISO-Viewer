@@ -53,6 +53,7 @@
                 <summary>Controls</summary>
                 <div class="menu-panel">
                     <button type="button" data-control-panel="render-panel" aria-controls="render-panel" aria-current="true">Rendering</button>
+                    <button type="button" data-control-panel="propagation-panel" aria-controls="propagation-panel">Propagation</button>
                     <button type="button" data-control-panel="shading-panel" aria-controls="shading-panel">Shading</button>
                     <button type="button" data-control-panel="overlays-panel" aria-controls="overlays-panel">Overlays</button>
                     <button type="button" data-control-panel="kernels-panel" aria-controls="kernels-panel">Kernels</button>
@@ -197,6 +198,11 @@
                         </div>
                     </section>
 
+                    <section class="control-panel" id="propagation-panel" aria-labelledby="propagation-heading" hidden>
+                        <h2 id="propagation-heading" tabindex="-1">Propagation</h2>
+                        <div id="propagation-budgets"></div>
+                    </section>
+
                     <section class="control-panel" id="overlays-panel" aria-labelledby="overlays-heading" hidden>
                         <h2 id="overlays-heading" tabindex="-1">Overlays</h2>
                         <label class="check-setting"><input type="checkbox" id="toggle-surface"> Hide surface</label>
@@ -247,10 +253,10 @@
                     <caption>Summary</caption>
                     <tbody>
                         <tr><th scope="row" title="A skip visit can cross multiple blocks."><i class="ray-skip-swatch" aria-hidden="true"></i>Skipped regions</th><td id="ray-skipped-regions"></td></tr>
-                        <tr><th scope="row" title="Distinct visited blocks with conservative candidate occupancy."><i class="ray-candidate-swatch" aria-hidden="true"></i>Candidate blocks</th><td id="ray-occupied-blocks"></td></tr>
+                        <tr><th scope="row" title="Distinct blocks or cells crossed in the tested part of the ray."><i class="ray-candidate-swatch" aria-hidden="true"></i><span id="ray-candidate-label">Candidate blocks</span></th><td id="ray-occupied-blocks"></td></tr>
                         <tr><th scope="row">Block visits</th><td id="ray-blocks"></td></tr>
                         <tr><th scope="row">Cells</th><td id="ray-cells"></td></tr>
-                        <tr><th scope="row">Traces</th><td id="ray-traces"></td></tr>
+                        <tr><th scope="row" id="ray-traces-label">Traces</th><td id="ray-traces"></td></tr>
                         <tr><th scope="row" title="Instrumented volume, occupancy, and distance sampling calls during traversal.">Fetches</th><td id="ray-fetches"></td></tr>
                     </tbody>
                 </table>

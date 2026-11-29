@@ -1,5 +1,6 @@
 import EventEmitter from './EventEmitter'
 import { debugViewIds, debugViewAvailable } from './DebugViews'
+import { propagationBudgets } from './Propagation'
 
 const choices = {
     colormap: [
@@ -43,6 +44,7 @@ export default class Configs extends EventEmitter
             marchingMethod: 'digitalDifferentialAnalyzer',
             intersectionTest: 'uniformSamples',
             skippingStrategy: 'multipleBlocks',
+            propagationBudgets: {},
             skippingMethod: 'anisotropicDistance',
             colormap: 'ivory',
             bernsteinEnabled: true,
@@ -79,6 +81,12 @@ export default class Configs extends EventEmitter
         if (key === 'blockSize') return Number.isInteger(value) && value > 0
         if (key === 'downscaleFactor') return Number.isFinite(value) && value > 0 && value <= 1
         if (key === 'isosurfaceValue') return Number.isFinite(value) && value >= 0 && value <= 1
+        if (key === 'propagationBudgets')
+        {
+            return value !== null && typeof value === 'object' && !Array.isArray(value) &&
+                Object.entries(value).every(([name, limit]) =>
+                    Object.hasOwn(propagationBudgets, name) && Number.isSafeInteger(limit) && limit >= 1)
+        }
         return Object.hasOwn(this, key) && typeof this[key] === 'boolean' && typeof value === 'boolean'
     }
 

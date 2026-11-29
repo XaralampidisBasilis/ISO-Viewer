@@ -2,6 +2,7 @@ import Configs from './Utils/Configs'
 import TraversalLegend from './Utils/TraversalLegend'
 import { debugViews, debugViewSources, polynomialDebugGroups, debugViewUnavailableReason } from './Utils/DebugViews'
 import { activeVariants, variantStages } from './Computes/Variants'
+import { propagationBudgetActive, propagationBudgets, propagationMaximums } from './Utils/Propagation'
 
 const overlayControls = [
     ['toggle-occupancy-wireframe', 'occupancyWireframeVisible'],
@@ -45,6 +46,81 @@ export default class GUI
     {
         const elements = this.elements
         this.listen(elements['rebuild-variants'], 'click', () => this.runVariants())
+    }
+
+    setupPropagation()
+    {
+        const { configs } = this.experience
+        const container = this.elements['propagation-budgets']
+        this.propagationFields = Object.entries(propagationBudgets).map(([key, name]) =>
+        {
+            const row = document.createElement('div')
+            const label = document.createElement('label')
+            const slider = document.createElement('input')
+            const input = document.createElement('input')
+            row.className = 'propagation-budget'
+            label.textContent = name
+            slider.id = `propagation-${key}`
+            label.htmlFor = slider.id
+            slider.type = 'range'
+            input.type = 'number'
+            slider.min = input.min = '1'
+            slider.step = input.step = '1'
+            input.setAttribute('aria-label', `${name} per ray`)
+
+            const setBudget = value =>
+            {
+                const budget = value < Number(slider.max) ? value : undefined
+                if (configs.propagationBudgets[key] === budget) return
+
+                const budgets = { ...configs.propagationBudgets }
+                if (budget === undefined) delete budgets[key]
+                else budgets[key] = budget
+                configs.set('propagationBudgets', budgets)
+            }
+            this.listen(slider, 'input', () =>
+            {
+                input.value = slider.value
+                setBudget(slider.valueAsNumber)
+            })
+            this.listen(input, 'change', () =>
+            {
+                if (input.value && input.validity.valid)
+                {
+                    slider.value = input.value
+                    setBudget(input.valueAsNumber)
+                }
+                else input.value = slider.value
+            })
+            this.listen(input, 'keydown', event =>
+            {
+                if (event.key !== 'Enter') return
+                event.preventDefault()
+                input.blur()
+            })
+            row.append(label, input, slider)
+            container.append(row)
+            return { key, row, slider, input }
+        })
+    }
+
+    syncPropagation()
+    {
+        const { configs, world } = this.experience
+        const { defines, uniforms } = world.viewer.material
+        const maximums = propagationMaximums(defines)
+
+        for (const { key, row, slider, input } of this.propagationFields)
+        {
+            const maximum = maximums[key]
+            const budget = uniforms.u_propagation.value[key]
+            row.hidden = !propagationBudgetActive(key, configs)
+            slider.max = input.max = String(maximum)
+            slider.value = String(budget < 0 ? maximum : budget)
+            if (budget < 0) slider.setAttribute('aria-valuetext', 'Automatic')
+            else slider.removeAttribute('aria-valuetext')
+            if (document.activeElement !== input) input.value = slider.value
+        }
     }
 
     populateVariants()
@@ -355,6 +431,7 @@ export default class GUI
     {
         this.experience = experience
         const { configs, camera, renderer, stats } = experience
+        this.setupPropagation()
         this.counterLegend = new TraversalLegend(this.elements, renderer.instance, this.listeners.signal, () => experience.invalidate())
         this.listen(this.elements['capture-view'], 'click', async () =>
         {
@@ -576,6 +653,7 @@ export default class GUI
 
         if (!quality) return
 
+        this.syncPropagation()
         this.counterLegend.update(this.experience.world.viewer.material.uniforms.u_debug.value)
         for (const button of this.qualityButtons)
             button.setAttribute('aria-pressed', String(button.dataset.quality === quality))

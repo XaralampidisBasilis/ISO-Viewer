@@ -11,8 +11,12 @@ const chooseRay = 'Select ray, then click the scan. Orbit to inspect the path fr
 export const rayColor = '#ffffff'
 export const skipColor = '#53c9f4'
 export const candidateColor = '#ffbd57'
+const hitColor = '#ff88a1'
 const boundaryTolerance = 1e-5
 const profileSamples = 320
+const testedCellKind = 4
+const traceSampleKind = 5
+const cellBoundaryKind = 6
 
 function useScreenSpaceDashes(material)
 {
@@ -202,7 +206,6 @@ export default class RayTraversalOverlay
             this.captureKey = key
             this.dirty = Boolean(this.selection)
         }
-
     }
 
     /** Run only after map updates finish, outside preprocessing measurements and ordinary frames. */
@@ -377,8 +380,9 @@ export default class RayTraversalOverlay
         const hit = read(0, 2)
         const hitState = data[width * 8 + 3]
         const start = data[3]
-        const rayEnd = data[width * 4 + 3]
-        const end = hitState === 1 ? data[width * 12 + 2] : rayEnd
+        const end = hitState === 1 ? data[width * 12 + 2] : data[width * 4 + 3]
+        const skippingEnabled = this.captureMaterial.defines.SKIPPING_ENABLED === 1
+        const uniformStepping = this.captureMaterial.defines.MARCHING_METHOD === 1
         const volumeEntry = data[width * 12]
         const volumeExit = data[width * 12 + 1]
         const boundsOffset = (width * 2 + 1) * 4
@@ -390,10 +394,11 @@ export default class RayTraversalOverlay
             cells: data[5], traces: data[6], blocks: data[7],
             fetches: data[width * 4 + 4] + data[width * 4 + 5] + data[width * 4 + 6],
         }
-        this.captureResult = {
-            origin, direction, hit, hitState, start, end, volumeEntry, volumeExit, bounds, stats,
-            events: [],
+        const ray = {
+            origin, direction, hit, hitState, start, end, volumeEntry, volumeExit, bounds, stats, skippingEnabled,
+            uniformStepping, events: [], traceSamples: [], cellBoundaries: [],
         }
+        this.captureResult = ray
 
         if (hitState < 0)
         {
@@ -405,12 +410,24 @@ export default class RayTraversalOverlay
         {
             const kind = data[index * 4 + 3]
             const entry = data[(width + index) * 4 + 3]
+            if (kind === traceSampleKind)
+            {
+                ray.traceSamples.push(read(index, 0))
+                continue
+            }
+            if (kind === cellBoundaryKind)
+            {
+                ray.cellBoundaries.push({ position: read(index, 0), distance: entry })
+                continue
+            }
+
             const exit = data[(width * 2 + index) * 4 + 3]
-            if (entry >= end || exit <= start) continue
+            const cellAtHit = skippingEnabled && kind === testedCellKind && hitState === 1 && entry === end
+            if ((entry >= end && !cellAtHit) || exit <= start) continue
             const minimum = read(index, 0)
             const maximum = read(index, 1)
             const coords = read(index, 2).toArray()
-            this.captureResult.events.push({ kind, minimum, maximum, entry, exit: Math.min(exit, end), coords })
+            ray.events.push({ kind, minimum, maximum, entry, exit: Math.min(exit, end), coords })
         }
         this.drawGeometry(this.captureResult)
         this.showSummary(this.captureResult)
@@ -485,7 +502,8 @@ export default class RayTraversalOverlay
         const canvas = this.elements['ray-profile']
         drawRayProfile(canvas, profile, this.captureResult)
 
-        const guide = `Isovalue ${profile.isovalue.toFixed(3)}. Cyan shading marks skipped intervals. Amber shading marks candidate intervals.`
+        const skipped = this.captureResult.skippingEnabled ? ' Cyan shading marks skipped intervals.' : ''
+        const guide = `Isovalue ${profile.isovalue.toFixed(3)}. Amber shading marks candidate intervals.${skipped}`
         const hit = this.captureResult.hitState === 1
             ? ` Pink marks the first hit at ${profile.hitDistance.toFixed(2)} mm with value ${profile.hitValue.toFixed(6)}.`
             : ' No surface hit.'
@@ -497,7 +515,12 @@ export default class RayTraversalOverlay
     {
         const at = distance => this.local(ray.origin.clone().addScaledVector(ray.direction, distance))
         const dimensions = this.experience.computes.volumeMap.dimensions.toArray()
-        const skipped = [], occupied = [], path = [], colors = [], fine = []
+        const skipped = [], occupied = [], cells = [], path = [], colors = []
+        const cellEdges = new Set()
+        const cellExits = new Set()
+        const nestedCells = ray.skippingEnabled && !ray.uniformStepping
+        const skipIntervals = []
+        const testedColor = ray.uniformStepping ? rayColor : candidateColor
         const intersections = []
         const visited = new Set()
         const addSpan = (start, end, color) =>
@@ -517,65 +540,106 @@ export default class RayTraversalOverlay
         let covered = ray.start
         for (const event of ray.events)
         {
-            if (event.kind === 2)
+            if (nestedCells && event.kind === testedCellKind)
             {
-                if (event.exit < ray.end - boundaryTolerance) fine.push(at(event.exit))
+                appendBox(cells, event.minimum.toArray(), event.maximum.toArray(), dimensions, cellEdges)
+                if (event.exit < ray.end - boundaryTolerance) cellExits.add(event.exit)
                 continue
             }
 
             const start = Math.max(covered, event.entry)
             const end = Math.min(ray.end, event.exit)
             if (end <= start) continue
-            addSpan(covered, start, rayColor)
-            addSpan(start, end, event.kind === 1 ? skipColor : candidateColor)
+
+            if (ray.skippingEnabled)
+            {
+                addSpan(covered, start, rayColor)
+                addSpan(start, end, event.kind === 1 ? skipColor : testedColor)
+            }
             covered = end
-            addIntersection(start)
-            addIntersection(end)
+            if (!ray.uniformStepping || event.kind === 1)
+            {
+                addIntersection(start)
+                addIntersection(end)
+            }
 
             if (event.kind === 1)
+            {
                 appendBox(skipped, event.minimum.toArray(), event.maximum.toArray(), dimensions)
-            else if (!visited.has(event.coords.join(',')))
+                skipIntervals.push([start, end])
+            }
+            else if (!ray.uniformStepping && !visited.has(event.coords.join(',')))
             {
                 visited.add(event.coords.join(','))
                 appendBox(occupied, event.minimum.toArray(), event.maximum.toArray(), dimensions)
             }
         }
-        addSpan(covered, ray.end, rayColor)
+        if (ray.skippingEnabled) addSpan(covered, ray.end, rayColor)
+        else addSpan(ray.start, ray.end, testedColor)
 
         this.addLines(skipped, skipColor, 1.5, 10, 0.8)
         this.addLines(occupied, candidateColor, 1.5, 10, 0.8)
+        this.addLines(cells, hitColor, 1.25, 10.5)
         const untraversed = []
         for (const [start, end] of [[ray.volumeEntry, ray.start], [ray.end, ray.volumeExit]])
             if (end > start) untraversed.push(...at(start).toArray(), ...at(end).toArray())
         const untraversedLines = this.addLines(untraversed, rayColor, 2, 11, 0.22)
         if (untraversedLines) useScreenSpaceDashes(untraversedLines.material)
         this.addLines(path, rayColor, 2, 11, 1, colors)
-        this.addPoints(fine, rayColor, 3, 12)
+
+        const visitPoints = intersections.map(at)
+        const crossings = ray.skippingEnabled ? visitPoints : []
+        if (!ray.skippingEnabled) this.addPoints(visitPoints, '#ffd18a', 2, 14)
+
+        const inSkippedSpace = distance => skipIntervals.some(([start, end]) =>
+            distance > start + boundaryTolerance && distance < end - boundaryTolerance)
+        if (ray.uniformStepping)
+        {
+            const cellPoints = ray.cellBoundaries
+                .filter(({ distance }) => distance > ray.start + boundaryTolerance && !inSkippedSpace(distance))
+                .map(({ position }) => this.local(position))
+            this.addPoints(cellPoints, '#211d20', 4, 12)
+            this.addPoints(cellPoints, rayColor, 2, 13)
+            this.addPoints(ray.traceSamples.map(position => this.local(position)), candidateColor, 4, 14)
+        }
+        else if (nestedCells)
+        {
+            const cellPoints = [...cellExits]
+                .filter(distance => !inSkippedSpace(distance) &&
+                    !intersections.some(boundary => Math.abs(boundary - distance) <= boundaryTolerance))
+                .map(at)
+            crossings.push(...cellPoints)
+        }
 
         const { boundingBoxEnabled, boundingBoxVisible } = this.experience.configs
         if (ray.bounds && (boundingBoxEnabled || boundingBoxVisible))
-            intersections.push(ray.bounds.start, ray.bounds.end)
+            crossings.push(at(ray.bounds.start), at(ray.bounds.end))
 
-        const crossings = intersections.map(at)
         this.addPoints(crossings, '#211d20', 8, 13)
         this.addPoints(crossings, rayColor, 5, 14)
         this.addMarker([at(ray.volumeEntry), at(ray.volumeExit)], rayColor, 10, 15)
         this.addEndpointLabel(at(ray.volumeEntry), 'Entry', -16)
         this.addEndpointLabel(at(ray.volumeExit), 'Exit', 16)
 
-        if (ray.hitState === 1) this.addMarker([this.local(ray.hit)], '#ff88a1', 10, 16)
+        if (ray.hitState === 1) this.addMarker([this.local(ray.hit)], hitColor, 10, 16)
     }
 
     showSummary(ray)
     {
+        this.elements['ray-skipped-regions'].parentElement.hidden = !ray.skippingEnabled
+        this.elements['ray-blocks'].parentElement.hidden = !ray.skippingEnabled
+        this.elements['ray-occupied-blocks'].parentElement.hidden = ray.uniformStepping && !ray.skippingEnabled
+        this.elements['ray-candidate-label'].textContent = ray.skippingEnabled ? 'Candidate blocks' : 'Candidate cells'
+        this.elements['ray-traces-label'].textContent = ray.uniformStepping ? 'Trace samples' : 'Traces'
         const events = ray.events
         const count = value => value.toLocaleString()
+        const candidateKind = ray.skippingEnabled ? 3 : testedCellKind
         const values = {
             'ray-skipped-regions': count(events.filter(event => event.kind === 1).length),
-            'ray-occupied-blocks': count(new Set(events.filter(event => event.kind === 3).map(event => event.coords.join(','))).size),
+            'ray-occupied-blocks': count(new Set(events.filter(event => event.kind === candidateKind).map(event => event.coords.join(','))).size),
             'ray-blocks': count(ray.stats.blocks),
             'ray-cells': count(ray.stats.cells),
-            'ray-traces': count(ray.stats.traces),
+            'ray-traces': count(ray.uniformStepping ? ray.traceSamples.length : ray.stats.traces),
             'ray-fetches': count(ray.stats.fetches),
         }
         for (const [id, value] of Object.entries(values)) this.elements[id].textContent = value

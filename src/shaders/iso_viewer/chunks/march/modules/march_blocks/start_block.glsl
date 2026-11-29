@@ -1,5 +1,6 @@
 
 // start block
+int max_blocks = u_propagation.blocks;
 block.exit_distance = ray.start_distance;
 block.exit_position = camera.position + ray.direction * block.exit_distance; 
 

@@ -12,6 +12,9 @@ out vec4 fragColor;
 #include "./chunks/uniforms/uniforms"
 #include "./chunks/structs/structs"
 #include "./chunks/functions/functions"
+#if MARCHING_METHOD == 1
+#include "./chunks/functions/cell_dda"
+#endif
 #include "./chunks/capture/capture_ray"
 
 void main()
@@ -22,6 +25,11 @@ void main()
     if (ray.span_distance > 0.0)
     {
         #include "./chunks/march/compute_march"
+        #if MARCHING_METHOD == 1
+        int column = int(gl_FragCoord.x);
+        if ((column == 1 && int(gl_FragCoord.y) == 0) || column - 2 >= capture_count)
+            captureCellBoundaries(hit.discarded ? ray.end_distance : hit.distance);
+        #endif
     }
     else
     {

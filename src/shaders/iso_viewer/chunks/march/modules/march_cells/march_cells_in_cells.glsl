@@ -1,8 +1,9 @@
 
 #include "./start_cell"
 
-for (int i = 0; i < MAX_CELLS; i++) 
+for (int i = 0; i < MAX_CELLS && max_cells != 0; i++)
 {
+    --max_cells;
     #include "./update_cell"
     #include "./intersected_cell"
 

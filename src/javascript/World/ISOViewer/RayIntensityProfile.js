@@ -24,14 +24,25 @@ export function drawRayProfile(canvas, profile, ray)
     context.rect(left, top, right - left, bottom - top)
     context.clip()
 
-    for (const event of ray.events)
+    const candidateShade = 'rgba(255, 189, 87, .25)'
+    const shadeInterval = (entry, exit, color) =>
     {
-        if ((event.kind !== 1 && event.kind !== 3) || event.exit <= event.entry) continue
-        const a = x(distanceAt(event.entry))
-        const b = x(distanceAt(event.exit))
-        context.fillStyle = event.kind === 1 ? 'rgba(83, 201, 244, .25)' : 'rgba(255, 189, 87, .25)'
+        if (exit <= entry) return
+        const a = x(distanceAt(entry))
+        const b = x(distanceAt(exit))
+        context.fillStyle = color
         context.fillRect(a, top, b - a, bottom - top)
     }
+
+    if (ray.skippingEnabled)
+    {
+        for (const event of ray.events)
+        {
+            if (event.kind === 1) shadeInterval(event.entry, event.exit, 'rgba(83, 201, 244, .25)')
+            else if (event.kind === 3) shadeInterval(event.entry, event.exit, candidateShade)
+        }
+    }
+    else shadeInterval(ray.start, ray.end, candidateShade)
 
     context.strokeStyle = '#bc7185'
     context.lineWidth = 4

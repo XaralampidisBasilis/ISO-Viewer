@@ -5,6 +5,7 @@ import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js
 import Experience from '../../Experience'
 import Configs from '../../Utils/Configs'
 import { debugCounterReference, occupancyMapView } from '../../Utils/DebugViews'
+import { propagationBudgetActive, propagationMaximums } from '../../Utils/Propagation'
 import ISOMaterial from './ISOMaterial'
 import RayTraversalOverlay, { candidateColor, rayColor } from './RayTraversalOverlay'
 
@@ -128,6 +129,14 @@ export default class ISOViewer
             MAX_GROUPS: maxGroups,
             MAX_BLOCKS_IN_GROUP: debug.max_blocks,
         }
+        const budgets = uniforms.u_propagation.value
+        const maximums = propagationMaximums(defines)
+        for (const [key, maximum] of Object.entries(maximums))
+        {
+            const value = configs.propagationBudgets[key] ?? maximum
+            budgets[key] = value < maximum && propagationBudgetActive(key, configs) ? value : -1
+        }
+
         debug.counter_reference = debugCounterReference(debug.option, defines)
 
         if (Object.keys(defines).some(key => material.defines[key] !== defines[key]))
