@@ -7,7 +7,6 @@ const overlayControls = [
     ['toggle-occupancy-wireframe', 'occupancyWireframeVisible'],
     ['toggle-bounding-box', 'boundingBoxVisible'],
     ['toggle-volume-box', 'volumeBoxVisible'],
-    ['toggle-orientation-cube', 'orientationCubeVisible'],
 ]
 
 // Keep the normal and curvature shader IDs available to developer tooling.
@@ -22,6 +21,7 @@ export default class GUI
         this.qualityButtons = Array.from(document.querySelectorAll('[data-quality]'))
         this.cameraButtons = Array.from(document.querySelectorAll('[data-camera]'))
         this.spaceButtons = Array.from(document.querySelectorAll('[data-space]'))
+        this.cubeButtons = Array.from(document.querySelectorAll('[data-cube-overlay]'))
         this.listeners = new AbortController()
         this.touchInput = matchMedia('(pointer: coarse)')
         this.setupDebugBrowser()
@@ -386,6 +386,7 @@ export default class GUI
             configs.set(key, value)
         })
         this.listen(this.elements['reset-view'], 'click', () => camera.reset())
+        this.listen(this.elements['fit-view'], 'click', () => camera.fitView())
         this.listen(this.elements['toggle-surface'], 'change', event => configs.set('surfaceVisible', !event.target.checked))
         for (const [id, key] of overlayControls)
             this.listen(this.elements[id], 'change', event =>
@@ -407,6 +408,13 @@ export default class GUI
 
         for (const button of this.spaceButtons)
             this.listen(button, 'click', () => configs.set('coordinateSpace', button.dataset.space))
+
+        for (const button of this.cubeButtons)
+            this.listen(button, 'click', () =>
+            {
+                const { cubeOverlay } = button.dataset
+                configs.set('cubeOverlay', configs.cubeOverlay === cubeOverlay ? 'none' : cubeOverlay)
+            })
 
         for (const button of this.cameraButtons)
         {
@@ -441,9 +449,17 @@ export default class GUI
         for (const [id, key] of overlayControls)
         {
             const field = this.elements[id]
-            const available = key !== 'orientationCubeVisible' || Boolean(this.experience?.computes.volume?.patientOrientation)
-            field.disabled = disabled || !available
-            field.checked = available && (configs?.get(key) ?? false)
+            field.disabled = disabled
+            field.checked = configs?.get(key) ?? false
+        }
+        const hasPatientOrientation = Boolean(this.experience?.computes.volume?.patientOrientation)
+        this.elements['orientation-status'].hidden = hasPatientOrientation
+        for (const button of this.cubeButtons)
+        {
+            const { cubeOverlay } = button.dataset
+            const available = cubeOverlay !== 'orientation' || hasPatientOrientation
+            button.disabled = disabled || !available
+            button.setAttribute('aria-pressed', String(available && configs?.cubeOverlay === cubeOverlay))
         }
         this.elements['debug-options'].hidden = !configs?.debugEnabled
         const activeView = configs?.effectiveDebugView ?? 0
@@ -550,6 +566,7 @@ export default class GUI
         const cameraUnavailable = !this.experience?.ready || this.experience.measuringVariants
         this.elements['capture-view'].disabled = busy || cameraUnavailable
         this.elements['reset-view'].disabled = cameraUnavailable
+        this.elements['fit-view'].disabled = cameraUnavailable
         for (const button of this.cameraButtons) button.disabled = cameraUnavailable
         for (const button of this.spaceButtons) button.disabled = busy || cameraUnavailable
         for (const button of this.qualityButtons) button.disabled = busy

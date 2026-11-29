@@ -5,7 +5,7 @@ vec4 capture_min = vec4(0.0);
 vec4 capture_max = vec4(0.0);
 vec4 capture_exit = vec4(0.0);
 
-void captureEvent(vec3 minimum, vec3 maximum, float entry, float exit, float kind)
+void captureEvent(vec3 minimum, vec3 maximum, float entry, float exit, float kind, ivec3 coords)
 {
     if (exit <= ray.start_distance || entry >= ray.end_distance || exit <= entry) return;
 
@@ -13,9 +13,14 @@ void captureEvent(vec3 minimum, vec3 maximum, float entry, float exit, float kin
     {
         capture_min = vec4(minimum, kind);
         capture_max = vec4(maximum, max(entry, ray.start_distance));
-        capture_exit = vec4(camera.position + ray.direction * min(exit, ray.end_distance), min(exit, ray.end_distance));
+        capture_exit = vec4(vec3(coords), min(exit, ray.end_distance));
     }
     capture_count++;
+}
+
+void captureEvent(vec3 minimum, vec3 maximum, float entry, float exit, float kind)
+{
+    captureEvent(minimum, maximum, entry, exit, kind, ivec3(0));
 }
 
 void captureBlock()
@@ -24,7 +29,7 @@ void captureBlock()
     {
         vec3 lo = clamp(vec3(block.current_coords * u_volume.block_size) - 0.5, vec3(0.0), vec3(u_volume.dimensions));
         vec3 hi = clamp(vec3((block.current_coords + 1) * u_volume.block_size) - 0.5, vec3(0.0), vec3(u_volume.dimensions));
-        captureEvent(lo, hi, block.entry_distance, block.exit_distance, 3.0);
+        captureEvent(lo, hi, block.entry_distance, block.exit_distance, 3.0, block.current_coords);
         return;
     }
 
@@ -40,5 +45,5 @@ void captureBlock()
 
     vec3 lo = clamp(vec3(minimum * u_volume.block_size) - 0.5, vec3(0.0), vec3(u_volume.dimensions));
     vec3 hi = clamp(vec3((maximum + 1) * u_volume.block_size) - 0.5, vec3(0.0), vec3(u_volume.dimensions));
-    captureEvent(lo, hi, block.entry_distance, block.exit_distance, 1.0);
+    captureEvent(lo, hi, block.entry_distance, block.exit_distance, 1.0, block.current_coords);
 }

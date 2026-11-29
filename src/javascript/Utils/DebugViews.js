@@ -153,25 +153,25 @@ export function debugViewUnavailableReason(view, configs)
     const dda = configs.marchingMethod === 'digitalDifferentialAnalyzer'
     const trilinear = configs.interpolationMethod === 'trilinear'
     if ((view >= 200 && view < 300) || view === 901)
-        return dda ? '' : 'Select Discrete Differential Analyzer in Render.'
+        return dda ? '' : 'Select Discrete differential analyzer in Rendering.'
     if ((view >= 300 && view < 400) || view === 902)
         return dda ? 'Select uniform stepping in Render.' : ''
     if ((view >= 400 && view < 450) || view === 903 || view === 904)
     {
-        if (!configs.skippingEnabled) return 'Enable Skip empty space in Render.'
+        if (!configs.skippingEnabled) return 'Enable Empty space skipping in Rendering.'
         if (view === 904 && configs.skippingStrategy !== 'multipleBlocks')
             return 'Select grouped block traversal.'
     }
     if (view >= 800 && view < 900)
     {
-        if (!dda) return 'Select Discrete Differential Analyzer in Render.'
+        if (!dda) return 'Select Discrete differential analyzer in Rendering.'
         if (trilinear !== (view < 850))
             return view < 850 ? 'Select trilinear interpolation in Render.' : 'Select Csébfalvi tricubic interpolation in Render.'
         if (debugViewSources[view]?.includes('bernstein') && !configs.bernsteinEnabled)
             return 'Enable Bernstein rejection in Render.'
     }
     if (view === 911 && (!dda || !configs.bernsteinEnabled))
-        return 'Enable Discrete Differential Analyzer and Bernstein rejection in Render.'
+        return 'Enable Discrete differential analyzer and Bernstein rejection in Rendering.'
     if (view >= 1003 && view <= 1009)
         return 'This custom shader variable has no assignment yet.'
     return ''

@@ -48,7 +48,7 @@ export default class Renderer extends EventEmitter
         this.instance.render(this.scene, this.camera.instance)
         const { computes, configs } = this.experience
         const theme = document.documentElement.dataset.theme
-        this.orientationCube.update(this.camera.instance, computes.volume, configs.orientationCubeVisible, theme)
+        this.orientationCube.update(this.camera.instance, computes.volume, configs.cubeOverlay === 'orientation', theme)
     }
 
     captureViewport(legend)
@@ -65,12 +65,12 @@ export default class Renderer extends EventEmitter
         this.update()
         context.drawImage(canvas, 0, 0)
         context.scale(image.width / bounds.width, image.height / bounds.height)
-        const orientation = this.orientationCube.canvas
-        if (!orientation.hidden)
+        const overlay = this.orientationCube.canvas
+        if (!overlay.hidden)
         {
-            const box = orientation.getBoundingClientRect()
-            context.globalAlpha = Number(getComputedStyle(orientation).opacity)
-            context.drawImage(orientation, box.left - bounds.left, box.top - bounds.top, box.width, box.height)
+            const box = overlay.getBoundingClientRect()
+            context.globalAlpha = Number(getComputedStyle(overlay).opacity)
+            context.drawImage(overlay, box.left - bounds.left, box.top - bounds.top, box.width, box.height)
             context.globalAlpha = 1
         }
         legend.drawTo(context, bounds)

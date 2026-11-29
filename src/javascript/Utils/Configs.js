@@ -16,6 +16,7 @@ const choices = {
     diagnosticView: [0, ...debugViewIds],
     rootSolverMethod: [1, 2, 3, 4],
     coordinateSpace: ['world', 'grid'],
+    cubeOverlay: ['none', 'orientation'],
 }
 
 export default class Configs extends EventEmitter
@@ -49,7 +50,7 @@ export default class Configs extends EventEmitter
             boundingBoxEnabled: true,
             boundingBoxVisible: false,
             volumeBoxVisible: false,
-            orientationCubeVisible: true,
+            cubeOverlay: 'orientation',
             occupancyWireframeVisible: false,
             surfaceVisible: true,
             coordinateSpace: 'world',

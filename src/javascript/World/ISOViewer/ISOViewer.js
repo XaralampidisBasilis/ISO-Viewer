@@ -1,9 +1,12 @@
 import * as THREE from 'three'
+import { LineMaterial } from 'three/addons/lines/LineMaterial.js'
+import { LineSegments2 } from 'three/addons/lines/LineSegments2.js'
+import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js'
 import Experience from '../../Experience'
 import Configs from '../../Utils/Configs'
 import { debugCounterReference, occupancyMapView } from '../../Utils/DebugViews'
 import ISOMaterial from './ISOMaterial'
-import RayTraversalOverlay from './RayTraversalOverlay'
+import RayTraversalOverlay, { candidateColor, rayColor } from './RayTraversalOverlay'
 
 export default class ISOViewer
 {
@@ -15,16 +18,19 @@ export default class ISOViewer
         this.material = ISOMaterial()
         this.mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), this.material)
         this.boxEdges = new THREE.EdgesGeometry(this.mesh.geometry)
-        this.volumeBox = this.createBoxWireframe(0x99aaff, 1)
-        this.boundingBox = this.createBoxWireframe(0xffbd57, 2)
+        this.boxLineGeometry = new LineSegmentsGeometry().setPositions(Array.from(this.boxEdges.attributes.position.array))
+        this.volumeBox = this.createBoxWireframe(rayColor, 1)
+        this.boundingBox = this.createBoxWireframe(candidateColor, 2)
         this.rayOverlay = new RayTraversalOverlay(this, experience)
         this.syncShading()
     }
 
     createBoxWireframe(color, renderOrder)
     {
-        const material = new THREE.LineBasicMaterial({ color, transparent: true, depthTest: true, depthWrite: false })
-        const wireframe = new THREE.LineSegments(this.boxEdges, material)
+        const material = new LineMaterial({
+            color, linewidth: 1.5, transparent: true, opacity: 0.8, depthTest: true, depthWrite: false,
+        })
+        const wireframe = new LineSegments2(this.boxLineGeometry, material)
         wireframe.renderOrder = renderOrder
         wireframe.visible = false
         this.mesh.add(wireframe)
@@ -145,6 +151,7 @@ export default class ISOViewer
         this.rayOverlay.destroy()
         this.mesh.removeFromParent()
         this.boxEdges.dispose()
+        this.boxLineGeometry.dispose()
         this.boundingBox.material.dispose()
         this.volumeBox.material.dispose()
         this.mesh.geometry.dispose()

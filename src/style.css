@@ -69,7 +69,7 @@ button:disabled { opacity: 0.65; }
 .study h1 { margin: 0; font-size: 13px; font-weight: 400; }
 #scan-description { margin: 3px 0 0; overflow-wrap: anywhere; color: #e1e8ec; font-size: 12px; }
 
-.workstation-status button, .loading button, .paper-link, #rebuild-variants, #select-ray {
+.workstation-status button, .loading button, .paper-link, #rebuild-variants, #ray-inspection button, .ray-results button {
     min-height: 26px;
     padding: 4px 8px;
     border: 1px solid var(--border);
@@ -126,6 +126,7 @@ button[aria-pressed="true"], button[aria-expanded="true"] {
 .menu-panel button { display: block; width: 100%; padding: 5px 9px; border: 0; background: transparent; color: var(--text); font-size: 12px; text-align: left; }
 .menu-panel button:hover:not(:disabled), .menu-panel button[aria-pressed="true"], .menu-panel button[aria-current="true"] { background: var(--selection); }
 .menu-panel button:focus-visible { outline-offset: -2px; }
+.menu-panel .field-note { max-width: 220px; margin: 4px 9px; color: var(--muted); font-size: 11px; line-height: 1.45; }
 .menu-group + .menu-group, .menu-panel > button + .menu-group { margin-top: 3px; padding-top: 3px; border-top: 1px solid var(--border); }
 .viewport {
     position: relative;
@@ -165,11 +166,13 @@ body:has(.viewport-expanded) { overflow: hidden; }
 }
 .viewport-actions button:hover:not(:disabled) { border-color: #c0cdd8; background: #39343b; color: #fff; }
 .viewport-actions button:focus-visible { outline-color: #c0cdd8; }
+.navigation-actions { left: 8px; right: auto; }
+.navigation-actions button { width: auto; padding-inline: 9px; font: 600 12px "Segoe UI", sans-serif; }
 .capture-icon { width: 20px; height: 20px; }
-#orientation-control { position: absolute; left: 8px; bottom: 8px; width: 84px; height: 84px; pointer-events: none; }
-#orientation-cube { display: block; width: 100%; height: 100%; opacity: 0.8; }
+#orientation-control { position: absolute; left: 8px; bottom: 4px; width: clamp(120px, 10vw, 144px); max-width: calc(100% - 16px); aspect-ratio: 1; pointer-events: none; }
+#orientation-cube { position: absolute; inset: 0; display: block; width: 100%; height: 100%; opacity: 0.8; }
 #orientation-control button { position: absolute; inset: 0; padding: 0; border: 0; background: transparent; pointer-events: auto; }
-#orientation-control button:hover, #orientation-control button:focus-visible { background: rgb(216 230 244 / 24%); }
+#orientation-control button:is(:hover, :focus-visible) { background: rgb(216 230 244 / 24%); }
 :root[data-theme="dark"] #orientation-cube { opacity: 1; }
 
 .workstation-status {
@@ -228,35 +231,64 @@ progress { width: min(175px, 100%); height: 6px; accent-color: var(--accent); }
     pointer-events: none;
 }
 #empty-view { inset-inline-start: auto; }
-#ray-inspection-counts {
-    inset: auto 10px 10px;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: center;
-    gap: 4px 15px;
-    width: auto;
-    margin: 0;
-    padding: 10px 12px;
-    border-color: #6b6570;
-    background: #2b262d;
-    color: #ece8ee;
-    font: 12px/1.35 system-ui, sans-serif;
-    font-variant-numeric: tabular-nums;
+#ray-inspection { display: grid; gap: 9px; margin-top: 8px; }
+#ray-inspection-status { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+#ray-inspection-status:empty { display: none; }
+.ray-actions { display: flex; flex-wrap: wrap; gap: 7px; }
+.webgl.ray-selecting, .webgl.ray-selecting:active { cursor: crosshair; }
+.ray-results {
+    grid-area: results;
+    min-width: 0;
+    min-height: 0;
+    margin: 7px 7px 7px 0;
+    overflow: auto;
+    border: 1px solid var(--border);
+    background: var(--panel);
+    box-shadow: var(--bevel);
 }
-#ray-inspection-counts > span { white-space: nowrap; }
-.viewport:has(#quality-notice:not([hidden])) #ray-inspection-counts { visibility: hidden; }
-#ray-skipped-regions { color: #53c9f4; }
-#ray-occupied-blocks { color: #ffbd57; }
-#ray-inspection-hit.has-hit { color: #ff88a1; }
-.viewport:has(#orientation-control:not([hidden])) #ray-inspection-counts { inset-inline-start: 100px; }
-.viewport:has(.counter-legend:not([hidden])) #ray-inspection-counts { inset-inline-end: 106px; }
-.viewport:has(#empty-view:not([hidden])) #ray-inspection-counts { bottom: 50px; }
-@media (max-width: 420px) {
-    .viewport:has(#orientation-control:not([hidden])):has(.counter-legend:not([hidden])) #ray-inspection-counts {
-        inset-inline-start: 10px;
-        bottom: 100px;
+.ray-results-header {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 6px 9px;
+    border-bottom: 1px solid var(--border);
+    background: var(--toolstrip);
+}
+.ray-results-header h2 { margin: 0; font-size: 15px; }
+.ray-results-body { display: grid; align-content: start; gap: 14px; padding: 11px; }
+#profile-panel { display: grid; gap: 7px; }
+#ray-profile { display: block; width: 100%; min-width: 0; height: auto; background: #211d20; }
+.profile-axis-label { color: var(--muted); font-size: 11px; text-align: center; }
+.ray-summary { width: 100%; border-collapse: collapse; font-size: 12px; }
+.ray-summary caption { padding-bottom: 6px; text-align: start; font-size: 13px; font-weight: 700; }
+.ray-summary tbody { border-block: 1px solid var(--border); }
+.ray-summary :is(th, td) { padding: 5px 7px; }
+.ray-summary th { color: var(--muted); font-weight: 400; text-align: start; }
+.ray-summary td { text-align: end; font: 12px var(--mono); }
+.ray-summary th i { display: inline-block; width: 8px; height: 8px; margin-right: 5px; }
+.ray-skip-swatch { border: 1px solid #2781a5; }
+.ray-candidate-swatch { border: 1px solid #b97d26; }
+.ray-results-note { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.5; }
+@media (min-width: 1100px) {
+    .workspace:has(.ray-results:not([hidden])) {
+        --ray-results-width: clamp(260px, 24vw, 310px);
+        grid-template-areas: "menu menu menu" "threshold viewer results" "inspector viewer results" "status status status";
+        grid-template-columns: clamp(248px, 23vw, 300px) minmax(0, 1fr) var(--ray-results-width);
     }
+    .workspace:has(.ray-results.is-collapsed:not([hidden])) { --ray-results-width: 44px; }
+    .ray-results.is-collapsed .ray-results-header { flex-direction: column; padding-inline: 4px; }
+    .ray-results.is-collapsed h2 { writing-mode: vertical-rl; }
+}
+@media (min-width: 721px) and (max-width: 1099px) {
+    .workspace:has(.ray-results:not([hidden])) {
+        grid-template-areas: "menu menu" "threshold viewer" "inspector viewer" "inspector results" "status status";
+        grid-template-rows: auto auto minmax(200px, 1fr) auto auto;
+    }
+    .ray-results { max-height: 35dvh; }
 }
 #orientation-control:not([hidden]) ~ #empty-view { max-width: calc(100% - 108px); }
 .load-notice { inset: 12px auto auto 12px; display: grid; gap: 6px; }
@@ -332,7 +364,8 @@ dialog p:not(.eyebrow), dialog dd { color: var(--muted); font-size: 14px; line-h
 @media (max-width: 720px) {
     body { display: block; height: auto; }
     .topbar { padding-inline: 10px; }
-    .workspace { grid-template-areas: "menu" "viewer" "threshold" "inspector" "status"; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; }
+    .workspace { grid-template-areas: "menu" "viewer" "results" "threshold" "inspector" "status"; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; }
+    .ray-results { margin: 7px 7px 0; }
     .viewer { margin: 7px 7px 0; }
     .viewport { flex: none; height: clamp(260px, 53dvh, 480px); }
     .counter-legend { --ruler-height: clamp(180px, calc(53dvh - 60px), 250px); }
@@ -347,6 +380,8 @@ dialog p:not(.eyebrow), dialog dd { color: var(--muted); font-size: 14px; line-h
 @media (max-width: 600px) {
 }
 @media (pointer: coarse) {
+    #ray-inspection :is(button, select), .ray-results button { min-height: 36px; }
     .viewport-actions button { width: 44px; height: 44px; }
+    .navigation-actions button { width: auto; min-width: 44px; }
     .menu-bar summary, .menu-panel button, .workstation-status button { min-height: 36px; }
 }

@@ -31,7 +31,6 @@
             <details name="app-menu">
                 <summary>View</summary>
                 <div class="menu-panel">
-                    <button type="button" id="reset-view" disabled>Reset view</button>
                     <div class="menu-group" role="group" aria-label="Camera">
                         <button type="button" data-camera="orbit" aria-pressed="true" disabled>Orbit</button>
                         <button type="button" data-camera="fly" aria-pressed="false" disabled>Fly</button>
@@ -43,6 +42,10 @@
                     <div class="menu-group" role="group" aria-label="Coordinate space">
                         <button type="button" data-space="world" aria-pressed="true" disabled>World space</button>
                         <button type="button" data-space="grid" aria-pressed="false" disabled>Grid space</button>
+                    </div>
+                    <div class="menu-group" role="group" aria-label="Viewport cube">
+                        <button type="button" id="cube-overlay-orientation" data-cube-overlay="orientation" aria-pressed="false" aria-describedby="orientation-status" disabled>Orientation cube</button>
+                        <p class="field-note" id="orientation-status" hidden>Patient orientation is unavailable for this scan.</p>
                     </div>
                 </div>
             </details>
@@ -68,8 +71,12 @@
         <section class="viewer" aria-label="Interactive volume viewer">
             <div class="viewport" id="viewport">
                 <canvas class="webgl" tabindex="0" aria-label="3D rendering of the current scan" aria-describedby="navigation-help"></canvas>
+                <div class="viewport-actions navigation-actions" role="group" aria-label="View controls">
+                    <button type="button" id="fit-view" title="Fit scan at the current angle" disabled>Fit</button>
+                    <button type="button" id="reset-view" title="Restore the startup angle and fit the scan" disabled>Reset</button>
+                </div>
                 <div id="orientation-control" role="group" aria-label="Align camera to patient orientation" hidden>
-                    <canvas id="orientation-cube" width="192" height="192" aria-hidden="true" hidden></canvas>
+                    <canvas id="orientation-cube" width="320" height="320" aria-hidden="true" hidden></canvas>
                 </div>
                 <div class="loading" id="loading" role="status" aria-live="polite">
                     <strong id="loading-title">Starting the viewer</strong>
@@ -108,11 +115,6 @@
                     </button>
                 </div>
                 <div id="capture-error" class="stage-message" role="status" hidden></div>
-                <div id="ray-inspection-counts" class="stage-message" role="status" hidden>
-                    <span><b id="ray-skipped-regions"></b> skipped regions</span>
-                    <span><b id="ray-occupied-blocks"></b> occupied blocks</span>
-                    <span id="ray-inspection-hit" title="Grid-space distance from the ray origin"></span>
-                </div>
             </div>
         </section>
 
@@ -166,32 +168,32 @@
                                     <option value="tricubicCsébfalvi">Csébfalvi tricubic</option>
                                 </select>
                             </label>
+                            <label class="select-setting">Ray traversal
+                                <select data-config="marchingMethod">
+                                    <option value="digitalDifferentialAnalyzer">Discrete differential analyzer</option>
+                                    <option value="uniformStepping">Uniform stepping</option>
+                                </select>
+                            </label>
                             <label class="select-setting">Empty-space map
                                 <select data-config="skippingMethod">
-                                    <option value="occupancy">Block occupancy</option>
+                                    <option value="occupancy">Occupancy</option>
                                     <option value="isotropicDistance">Isotropic distance</option>
                                     <option value="anisotropicDistance">Anisotropic distance</option>
                                     <option value="extendedIsotropicDistance">Extended isotropic distance</option>
                                     <option value="extendedAnisotropicDistance">Extended anisotropic distance</option>
                                 </select>
                             </label>
-                            <label class="select-setting">Ray traversal
-                                <select data-config="marchingMethod">
-                                    <option value="digitalDifferentialAnalyzer">Discrete Differential Analyzer</option>
-                                    <option value="uniformStepping">Uniform stepping</option>
-                                </select>
-                            </label>
-                            <label class="select-setting">Block size
+                            <label class="select-setting">Block size (cells)
                                 <select id="block-size" data-config="blockSize">
-                                    <option value="1">1 × 1 × 1 cells</option>
-                                    <option value="2" selected>2 × 2 × 2 cells</option>
-                                    <option value="4">4 × 4 × 4 cells</option>
-                                    <option value="8">8 × 8 × 8 cells</option>
+                                    <option value="1">1 × 1 × 1</option>
+                                    <option value="2" selected>2 × 2 × 2</option>
+                                    <option value="4">4 × 4 × 4</option>
+                                    <option value="8">8 × 8 × 8</option>
                                 </select>
                             </label>
-                            <label class="check-setting"><input type="checkbox" data-config="skippingEnabled"> Skip empty space</label>
+                            <label class="check-setting"><input type="checkbox" data-config="skippingEnabled"> Empty space skipping</label>
                             <label class="check-setting" id="bernstein-control"><input type="checkbox" data-config="bernsteinEnabled"> Bernstein rejection</label>
-                            <label class="check-setting"><input type="checkbox" data-config="boundingBoxEnabled"> Clip to occupied bounds</label>
+                            <label class="check-setting"><input type="checkbox" data-config="boundingBoxEnabled"> Bounding box</label>
                         </div>
                     </section>
 
@@ -201,10 +203,11 @@
                         <label class="check-setting"><input type="checkbox" id="toggle-occupancy-wireframe"> Occupancy wireframe</label>
                         <label class="check-setting"><input type="checkbox" id="toggle-bounding-box"> Bounding box</label>
                         <label class="check-setting"><input type="checkbox" id="toggle-volume-box"> Volume box</label>
-                        <label class="check-setting"><input type="checkbox" id="toggle-orientation-cube"> Orientation cube</label>
                         <label class="check-setting"><input type="checkbox" data-config="rayInspectionVisible"> Ray inspection</label>
                         <div id="ray-inspection" hidden>
-                            <button type="button" id="select-ray">Select ray</button>
+                            <div class="ray-actions">
+                                <button type="button" id="select-ray" aria-pressed="false">Select ray</button>
+                            </div>
                             <p id="ray-inspection-status" role="status">Select ray, then click the scan. Rotate to inspect the path.</p>
                         </div>
                     </section>
@@ -225,6 +228,30 @@
                     </section>
                 </fieldset>
             </form>
+        </aside>
+        <aside class="ray-results" id="ray-results" aria-labelledby="ray-results-title" hidden>
+            <header class="ray-results-header">
+                <h2 id="ray-results-title">Ray results</h2>
+                <button type="button" id="toggle-ray-results" aria-expanded="true" aria-controls="ray-results-body" aria-label="Collapse ray results" title="Collapse ray results">▸</button>
+            </header>
+            <div class="ray-results-body" id="ray-results-body">
+                <div id="profile-panel" hidden>
+                    <canvas id="ray-profile" width="480" height="260" role="img"></canvas>
+                    <div class="profile-axis-label">Distance (mm)</div>
+                </div>
+                <p class="ray-results-note" id="ray-profile-unavailable" role="status" hidden></p>
+                <table class="ray-summary">
+                    <caption>Summary</caption>
+                    <tbody>
+                        <tr><th scope="row" title="A skip visit can cross multiple blocks."><i class="ray-skip-swatch" aria-hidden="true"></i>Skipped regions</th><td id="ray-skipped-regions"></td></tr>
+                        <tr><th scope="row" title="Distinct visited blocks with conservative candidate occupancy."><i class="ray-candidate-swatch" aria-hidden="true"></i>Candidate blocks</th><td id="ray-occupied-blocks"></td></tr>
+                        <tr><th scope="row">Block visits</th><td id="ray-blocks"></td></tr>
+                        <tr><th scope="row">Cells</th><td id="ray-cells"></td></tr>
+                        <tr><th scope="row">Traces</th><td id="ray-traces"></td></tr>
+                        <tr><th scope="row" title="Instrumented volume, occupancy, and distance sampling calls during traversal.">Fetches</th><td id="ray-fetches"></td></tr>
+                    </tbody>
+                </table>
+            </div>
         </aside>
         <footer class="workstation-status" aria-label="Rendering status">
             <p id="navigation-help">Drag to orbit · Scroll or pinch to zoom · Right-drag to pan</p>

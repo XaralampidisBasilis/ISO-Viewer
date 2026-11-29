@@ -1,9 +1,9 @@
 const layouts = { packed: 'Packed', unpacked: 'Unpacked' }
 const anisotropicLayouts = {
-    packed: 'Fused packed',
-    unpacked: 'Fused unpacked',
-    unfusedPacked: 'Unfused packed',
-    unfusedUnpacked: 'Unfused unpacked',
+    packed: 'Packed fused',
+    unpacked: 'Unpacked fused',
+    unfusedPacked: 'Packed unfused',
+    unfusedUnpacked: 'Unpacked unfused',
 }
 
 const distanceStages = {
