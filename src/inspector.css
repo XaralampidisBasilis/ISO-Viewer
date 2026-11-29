@@ -67,13 +67,13 @@
 
 #debug-options { display: grid; gap: 10px; }
 .debug-views { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.22fr); align-items: start; gap: 8px; min-width: 0; }
-.debug-categories { display: grid; gap: 3px; min-width: 0; padding-right: 7px; border-right: 1px solid var(--border); }
+.debug-categories { display: grid; align-content: start; gap: 1px; min-width: 0; padding-right: 7px; border-right: 1px solid var(--border); }
 .debug-variable-panels { min-width: 0; padding: 5px; border: 1px solid var(--border); background: var(--field); }
-.debug-variables { display: grid; gap: 3px; }
+.debug-variables { display: grid; align-content: start; gap: 1px; }
 .debug-categories button, .debug-variables button {
     min-width: 0;
     min-height: 28px;
-    padding: 5px 6px;
+    padding: 4px 6px;
     border: 1px solid transparent;
     background: transparent;
     color: var(--text);

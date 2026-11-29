@@ -91,11 +91,25 @@ debugViewSources[465] = 'hit.hessian[0][1], [0][2], [1][2]'
 debugViewSources[517] = 'dot(frag.color, luminance weights)'
 debugViewSources[905] = 'volume + occupancy + distance fetches'
 
+// Keep the raw shader IDs available to developer tooling; the UI shows four views.
+export const polynomialDebugGroups = {}
+
 for (const [group, base, prefix, degree] of [
     ['Cubic', 800, 'cubic', 3],
     ['Quintic', 850, 'quintic', 5],
 ])
 {
+    const coefficientView = base + 11
+    polynomialDebugGroups[group] = {
+        degree,
+        coefficientView,
+        views: {
+            [base + 1]: 'First root',
+            [base + 2]: 'Roots found',
+            [base + 3]: 'Effective degree',
+            [coefficientView]: 'Coefficient',
+        },
+    }
     const entries = debugViews[group]
     for (const [offset, field] of [[1, 'root'], [2, 'roots'], [3, 'coeffs'], [4, 'coeffs'], [5, 'bernstein_coeffs'], [6, 'bernstein_coeffs']])
         debugViewSources[base + offset] = `${prefix}.${field}`

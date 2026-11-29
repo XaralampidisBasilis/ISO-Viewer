@@ -90,3 +90,9 @@ switch (u_debug.option - 800)
     case 20: fragColor = to_color(cubic.roots[1]); break;
     case 21: fragColor = to_color(cubic.roots[2]); break;
 }
+
+// Polynomial views describe the first hit cell, never stale state from a missed ray.
+if (u_debug.option > 800 && u_debug.option < 850 && hit.discarded)
+{
+    fragColor = to_color(0.0);
+}

@@ -1,6 +1,6 @@
 import Configs from './Utils/Configs'
 import TraversalLegend from './Utils/TraversalLegend'
-import { debugViews, debugViewSources, debugViewUnavailableReason } from './Utils/DebugViews'
+import { debugViews, debugViewSources, polynomialDebugGroups, debugViewUnavailableReason } from './Utils/DebugViews'
 import { activeVariants, variantStages } from './Computes/Variants'
 
 const overlayControls = [
@@ -113,6 +113,7 @@ export default class GUI
         panels.className = 'debug-variable-panels'
         views.append(categories, panels)
         this.debugButtons = []
+        this.polynomialGroups = []
         const categoryButtons = []
         const selectCategory = selected =>
         {
@@ -122,6 +123,8 @@ export default class GUI
                 button.setAttribute('aria-pressed', String(active))
                 document.getElementById(button.getAttribute('aria-controls')).hidden = !active
             }
+            this.debugCategory = selected.textContent
+            this.updatePolynomialDebug()
         }
 
         for (const [index, [name, entries]] of Object.entries(debugViews).entries())
@@ -141,7 +144,8 @@ export default class GUI
             categoryButtons.push(category)
             this.listen(category, 'click', () => selectCategory(category))
 
-            for (const [id, label] of Object.entries(entries))
+            const polynomial = polynomialDebugGroups[name]
+            for (const [id, label] of Object.entries(polynomial?.views ?? entries))
             {
                 if (hiddenDebugViews.has(id)) continue
 
@@ -152,11 +156,45 @@ export default class GUI
                 button.setAttribute('aria-pressed', 'false')
                 variables.append(button)
                 this.debugButtons.push(button)
-                this.listen(button, 'click', () => this.setDiagnosticView(Number(id)))
+                this.listen(button, 'click', () => this.setDiagnosticView(Number(button.dataset.view)))
+
+                if (polynomial && Number(id) === polynomial.coefficientView)
+                    this.polynomialGroups.push({ name, ...polynomial, button, panel: variables })
             }
         }
 
+        this.listen(this.elements['polynomial-coefficient'], 'change', event =>
+        {
+            const group = this.polynomialGroups.find(group => group.name === this.debugCategory)
+            group.button.dataset.view = event.target.value
+            this.setDiagnosticView(Number(event.target.value))
+        })
+
         selectCategory(categoryButtons.find(button => button.textContent === 'Counters') ?? categoryButtons[0])
+    }
+
+    updatePolynomialDebug()
+    {
+        const group = this.polynomialGroups.find(group => group.name === this.debugCategory)
+        const configs = this.experience?.configs
+        const view = configs?.effectiveDebugView ?? 0
+        const coefficient = group && view >= group.coefficientView && view <= group.coefficientView + group.degree
+        const control = this.elements['polynomial-coefficient-control']
+        control.hidden = !coefficient
+        if (!group) return
+
+        if (control.parentElement !== group.panel) group.panel.append(control)
+        const select = this.elements['polynomial-coefficient']
+        if (this.polynomialSelectBase !== group.coefficientView)
+        {
+            select.replaceChildren()
+            const terms = ['Constant', 'Linear', 'Quadratic', 'Cubic', 'Quartic', 'Quintic']
+            for (let index = 0; index <= group.degree; index++)
+                select.add(new Option(`c${index} · ${terms[index]}`, group.coefficientView + index))
+            this.polynomialSelectBase = group.coefficientView
+        }
+        select.value = group.button.dataset.view
+        select.disabled = this.elements['settings-fields'].disabled || !configs
     }
 
     setupMenu()
@@ -468,6 +506,12 @@ export default class GUI
         shadingView.querySelector('[value="debug"]').hidden = Boolean(shadingOption)
         shadingView.value = shadingOption ? String(activeView) : 'debug'
         this.elements['toggle-surface'].checked = configs?.surfaceVisible === false
+        for (const group of this.polynomialGroups)
+        {
+            const view = configs?.diagnosticView
+            if (view >= group.coefficientView && view <= group.coefficientView + group.degree)
+                group.button.dataset.view = String(view)
+        }
         for (const button of this.debugButtons)
         {
             const view = Number(button.dataset.view)
@@ -478,6 +522,7 @@ export default class GUI
             if (reason) button.setAttribute('aria-description', reason)
             else button.removeAttribute('aria-description')
         }
+        this.updatePolynomialDebug()
     }
 
     updateFps()

@@ -1,0 +1,127 @@
+<div id="debug-alignment-options" class="viz-carousel viz-dotted-background" aria-label="Debug panel alignment options">
+  <style>
+    #debug-alignment-options {
+      --debug-paper: #e9e7df;
+      --debug-panel: #f2f1eb;
+      --debug-field: #f8f7f2;
+      --debug-ink: #17212a;
+      --debug-label: #40596c;
+      --debug-line: #9b9b92;
+      --debug-selected: #cbd9e4;
+      color: var(--debug-ink);
+      font: 13px/1.25 "Segoe UI", Arial, sans-serif;
+    }
+    #debug-alignment-options [hidden] { display: none !important; }
+    #debug-alignment-options > section {
+      min-height: 438px;
+      padding-top: 10px;
+      display: grid;
+      align-content: start;
+      justify-items: center;
+    }
+    #debug-alignment-options .debug-panel {
+      width: min(100%, 340px);
+      padding: 9px;
+      background: var(--debug-paper);
+      border: 1px solid #c2c0b7;
+    }
+    #debug-alignment-options .enable {
+      min-height: 26px;
+      margin: 0 0 8px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      color: var(--debug-label);
+    }
+    #debug-alignment-options input { accent-color: #365a78; }
+    #debug-alignment-options .columns { display: grid; grid-template-columns: minmax(0, 0.86fr) minmax(0, 1.14fr); gap: 8px; }
+    #debug-alignment-options .pane { min-width: 0; }
+    #debug-alignment-options .pane-title { height: 22px; margin: 0; color: var(--debug-label); font-size: 11px; font-weight: 500; }
+    #debug-alignment-options .category-list, #debug-alignment-options .variable-list { display: grid; align-content: start; gap: 1px; }
+    #debug-alignment-options .category-list { border-right: 1px solid var(--debug-line); padding-right: 7px; }
+    #debug-alignment-options .variable-list { max-height: 354px; overflow: auto; border: 1px solid var(--debug-line); background: var(--debug-field); padding: 3px; }
+    #debug-alignment-options button, #debug-alignment-options .variable {
+      min-width: 0;
+      min-height: 28px;
+      padding: 4px 6px;
+      display: flex;
+      align-items: center;
+      border: 1px solid transparent;
+      border-radius: 0;
+      background: transparent;
+      color: var(--debug-ink);
+      font: inherit;
+      text-align: left;
+    }
+    #debug-alignment-options button { cursor: pointer; }
+    #debug-alignment-options button[aria-pressed="true"] { border-color: #7892a7; background: var(--debug-selected); }
+    #debug-alignment-options button:focus-visible, #debug-alignment-options input:focus-visible { outline: 2px solid #365a78; outline-offset: 1px; }
+    #debug-alignment-options .variable { color: var(--debug-label); }
+    #debug-alignment-options .variable.is-active { color: var(--debug-ink); }
+
+    #debug-alignment-options [data-variant="Paired headings"] .pane-title { border-bottom: 1px solid var(--debug-line); }
+    #debug-alignment-options [data-variant="Inset panes"] .category-list { padding: 3px; border: 1px solid var(--debug-line); background: var(--debug-field); }
+    #debug-alignment-options [data-variant="Inset panes"] .columns { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); }
+    #debug-alignment-options [data-variant="Balanced split"] .columns { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+    #debug-alignment-options [data-variant="Balanced split"] .category-list { border: 1px solid var(--debug-line); background: var(--debug-field); padding: 3px; }
+    #debug-alignment-options [data-variant="Balanced split"] .variable-list { max-height: 354px; }
+    #debug-alignment-options [data-variant="Active category bar"] .category-list { grid-template-columns: 1fr 1fr; border: 1px solid var(--debug-line); padding: 3px; background: var(--debug-field); }
+    #debug-alignment-options [data-variant="Active category bar"] .category-list button { min-height: 28px; }
+    #debug-alignment-options [data-variant="Active category bar"] .columns { grid-template-columns: 1fr; gap: 8px; }
+    #debug-alignment-options [data-variant="Active category bar"] .variable-list { max-height: 206px; }
+    @media (max-width: 460px) {
+      #debug-alignment-options > section { min-height: 450px; }
+      #debug-alignment-options .debug-panel { width: min(100%, 320px); }
+    }
+  </style>
+
+  <section data-variant="Aligned split" aria-label="Aligned split layout">
+    <div class="debug-panel">
+      <label class="enable"><input type="checkbox" checked> Enable debug</label>
+      <div class="columns">
+        <div class="pane"><h3 class="pane-title">Category</h3><nav class="category-list" aria-label="Debug category"><button>Hit</button><button aria-pressed="true">Counters</button><button>Ray</button><button>Blocks</button><button>Cells</button><button>Traces</button><button>Lighting</button><button>Box</button><button>Camera</button><button>Cubic</button><button>Quintic</button><button>Custom</button></nav></div>
+        <div class="pane"><h3 class="pane-title">Variable</h3><div class="variable-list" aria-label="Counter variables"><span class="variable is-active">Cells traversed</span><span class="variable">Traces traversed</span><span class="variable">Blocks traversed</span><span class="variable">Groups traversed</span><span class="variable">Texture fetches</span><span class="variable">Intersection tests</span><span class="variable">Volume fetches</span><span class="variable">Occupancy fetches</span><span class="variable">Distance-map fetches</span><span class="variable">Root solves</span><span class="variable">Bernstein rejections</span></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section data-variant="Paired headings" aria-label="Paired heading layout" hidden>
+    <div class="debug-panel">
+      <label class="enable"><input type="checkbox" checked> Enable debug</label>
+      <div class="columns">
+        <div class="pane"><h3 class="pane-title">Category</h3><nav class="category-list" aria-label="Debug category"><button>Hit</button><button aria-pressed="true">Counters</button><button>Ray</button><button>Blocks</button><button>Cells</button><button>Traces</button><button>Lighting</button><button>Box</button><button>Camera</button><button>Cubic</button><button>Quintic</button><button>Custom</button></nav></div>
+        <div class="pane"><h3 class="pane-title">Counter values</h3><div class="variable-list" aria-label="Counter variables"><span class="variable is-active">Cells traversed</span><span class="variable">Traces traversed</span><span class="variable">Blocks traversed</span><span class="variable">Groups traversed</span><span class="variable">Texture fetches</span><span class="variable">Intersection tests</span><span class="variable">Volume fetches</span><span class="variable">Occupancy fetches</span><span class="variable">Distance-map fetches</span><span class="variable">Root solves</span><span class="variable">Bernstein rejections</span></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section data-variant="Inset panes" aria-label="Inset pane layout" hidden>
+    <div class="debug-panel">
+      <label class="enable"><input type="checkbox" checked> Enable debug</label>
+      <div class="columns">
+        <div class="pane"><h3 class="pane-title">Category</h3><nav class="category-list" aria-label="Debug category"><button>Hit</button><button aria-pressed="true">Counters</button><button>Ray</button><button>Blocks</button><button>Cells</button><button>Traces</button><button>Lighting</button><button>Box</button><button>Camera</button><button>Cubic</button><button>Quintic</button><button>Custom</button></nav></div>
+        <div class="pane"><h3 class="pane-title">Variable</h3><div class="variable-list" aria-label="Counter variables"><span class="variable is-active">Cells traversed</span><span class="variable">Traces traversed</span><span class="variable">Blocks traversed</span><span class="variable">Groups traversed</span><span class="variable">Texture fetches</span><span class="variable">Intersection tests</span><span class="variable">Volume fetches</span><span class="variable">Occupancy fetches</span><span class="variable">Distance-map fetches</span><span class="variable">Root solves</span><span class="variable">Bernstein rejections</span></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section data-variant="Balanced split" aria-label="Balanced split layout" hidden>
+    <div class="debug-panel">
+      <label class="enable"><input type="checkbox" checked> Enable debug</label>
+      <div class="columns">
+        <div class="pane"><h3 class="pane-title">Category</h3><nav class="category-list" aria-label="Debug category"><button>Hit</button><button aria-pressed="true">Counters</button><button>Ray</button><button>Blocks</button><button>Cells</button><button>Traces</button><button>Lighting</button><button>Box</button><button>Camera</button><button>Cubic</button><button>Quintic</button><button>Custom</button></nav></div>
+        <div class="pane"><h3 class="pane-title">Variable</h3><div class="variable-list" aria-label="Counter variables"><span class="variable is-active">Cells traversed</span><span class="variable">Traces traversed</span><span class="variable">Blocks traversed</span><span class="variable">Groups traversed</span><span class="variable">Texture fetches</span><span class="variable">Intersection tests</span><span class="variable">Volume fetches</span><span class="variable">Occupancy fetches</span><span class="variable">Distance-map fetches</span><span class="variable">Root solves</span><span class="variable">Bernstein rejections</span></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section data-variant="Active category bar" aria-label="Category bar layout" hidden>
+    <div class="debug-panel">
+      <label class="enable"><input type="checkbox" checked> Enable debug</label>
+      <div class="columns">
+        <div class="pane"><h3 class="pane-title">Category</h3><nav class="category-list" aria-label="Debug category"><button>Hit</button><button aria-pressed="true">Counters</button><button>Ray</button><button>Blocks</button><button>Cells</button><button>Traces</button><button>Lighting</button><button>Box</button><button>Camera</button><button>Cubic</button><button>Quintic</button><button>Custom</button></nav></div>
+        <div class="pane"><h3 class="pane-title">Counter values</h3><div class="variable-list" aria-label="Counter variables"><span class="variable is-active">Cells traversed</span><span class="variable">Traces traversed</span><span class="variable">Blocks traversed</span><span class="variable">Groups traversed</span><span class="variable">Texture fetches</span><span class="variable">Intersection tests</span><span class="variable">Volume fetches</span><span class="variable">Occupancy fetches</span><span class="variable">Distance-map fetches</span><span class="variable">Root solves</span><span class="variable">Bernstein rejections</span></div></div>
+      </div>
+    </div>
+  </section>
+</div>
