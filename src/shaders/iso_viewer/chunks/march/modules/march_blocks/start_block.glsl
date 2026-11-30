@@ -6,11 +6,7 @@ block.exit_position = ray.start_position;
 block.entry_distance = block.exit_distance;
 block.entry_position = block.exit_position;
 
-#if MARCHING_METHOD == 0
 block.coords = rayGridCoords(block.exit_position, block.exit_distance, u_volume.block_size);
-#else
-block.coords = positionToBlockCoords(block.exit_position);
-#endif
 
 #if SKIPPING_METHOD == 0 || MARCHING_METHOD == 0
 vec3 block_far_distances = blockCoordsToFarDistances(block.coords);

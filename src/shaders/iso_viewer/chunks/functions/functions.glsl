@@ -7,7 +7,7 @@
 #include "./positionToBlockCoords"
 #include "./snapTraceDistance"
 
-#if SKIPPING_ENABLED == 1 && (SKIPPING_METHOD == 0 || MARCHING_METHOD == 0)
+#if SKIPPING_ENABLED == 1
 #include "./block_dda"
 #endif
 

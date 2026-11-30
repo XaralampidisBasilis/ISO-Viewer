@@ -3,7 +3,6 @@ import { Vector3 } from 'three'
 // Keep these values aligned with capture_ray.glsl.
 const intervalKinds = { 1: 'skipRegions', 3: 'candidateBlocks', 4: 'testedCells' }
 const traceSampleKind = 5
-const cellBoundaryKind = 6
 const boundsTolerance = 1e-4
 
 export function decodeRayCapture({ data, width }, settings, spacing)
@@ -31,16 +30,15 @@ export function decodeRayCapture({ data, width }, settings, spacing)
             occupancyFetches: value(1, 1, 1),
             distanceFetches: value(1, 1, 2),
         },
-        skipRegions: [], candidateBlocks: [], testedCells: [], traceSamples: [], cellBoundaries: [],
+        skipRegions: [], candidateBlocks: [], testedCells: [], traceSamples: [],
     }
     for (let column = 2; column < value(1, 0, 0) + 2; column++)
     {
         const kind = value(column, 0, 3)
         const entry = value(column, 1, 3)
-        if (kind === traceSampleKind || kind === cellBoundaryKind)
+        if (kind === traceSampleKind)
         {
-            const points = kind === traceSampleKind ? ray.traceSamples : ray.cellBoundaries
-            points.push({ position: vector(column, 0), distance: entry })
+            ray.traceSamples.push({ position: vector(column, 0), distance: entry })
             continue
         }
 
@@ -57,7 +55,7 @@ export function decodeRayCapture({ data, width }, settings, spacing)
         })
     }
 
-    ray.spans = traversalSpans(ray)
+    Object.assign(ray, traversalSpans(ray))
     ray.uniqueBlocks = distinctRegions(ray.candidateBlocks)
     ray.uniqueCells = distinctRegions(ray.testedCells)
     if (ray.hitState === 1 && ray.skippingEnabled && !ray.uniformStepping)
@@ -88,7 +86,9 @@ function distinctRegions(regions)
 // coarse regions, including the terminal march through an empty region.
 function traversalSpans(ray)
 {
-    if (ray.end <= ray.start || ray.hitState < 0) return []
+    const spans = []
+    if (ray.end <= ray.start || ray.hitState < 0) return { spans, coarseSpans: spans }
+
     const kinds = ['unclassified', 'skipped', 'candidate', 'tested']
     const endpoints = []
     const add = (regions, kind) =>
@@ -103,23 +103,29 @@ function traversalSpans(ray)
     add(ray.skipRegions, 1)
     add(ray.candidateBlocks, 2)
     add(ray.testedCells, 3)
-    if (ray.uniformStepping && !ray.skippingEnabled)
-        add([{ entry: ray.start, exit: ray.end }], 3)
 
     const active = [0, 0, 0, 0]
-    const spans = []
+    const coarseSpans = []
+    const append = (list, entry, exit, kind) =>
+    {
+        const previous = list.at(-1)
+        if (previous?.kind === kind) previous.exit = exit
+        else list.push({ entry, exit, kind })
+    }
     let entry = ray.start
     for (const { distance, kind, delta } of endpoints.sort((a, b) => a.distance - b.distance))
     {
         if (distance > entry)
         {
             const kind = kinds[active.findLastIndex(count => count > 0)]
-            const previous = spans.at(-1)
-            if (previous?.kind === kind) previous.exit = distance
-            else spans.push({ entry, exit: distance, kind })
+            append(spans, entry, distance, kind)
+            // Hidden cell tests fall back to candidate coverage. Keep any
+            // tested intervals outside candidate blocks distinct from skips.
+            const coarseKind = kind === 'tested' ? (active[2] > 0 ? 'candidate' : 'unclassified') : kind
+            append(coarseSpans, entry, distance, coarseKind)
         }
         active[kind] += delta
         entry = distance
     }
-    return spans
+    return { spans, coarseSpans: ray.testedCells.length ? coarseSpans : spans }
 }

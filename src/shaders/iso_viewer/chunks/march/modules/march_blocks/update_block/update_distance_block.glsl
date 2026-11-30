@@ -1,10 +1,6 @@
-// Cell DDA hands off at the shared cell and block faces.
+// Fine marching hands off at the shared block faces.
 block.min_position = vec3(block.min_coords * u_volume.block_size) - 0.5;
 block.max_position = vec3((block.max_coords + 1) * u_volume.block_size) - 0.5;
-#if MARCHING_METHOD == 1
-block.min_position -= 0.001;
-block.max_position += 0.001;
-#endif
 
 block.entry_distance = block.exit_distance;
 block.entry_position = block.exit_position;

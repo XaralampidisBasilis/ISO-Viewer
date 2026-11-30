@@ -29,7 +29,6 @@ void captureCandidateCell(ivec3 coords, float entry, float exit)
 
 #if MARCHING_METHOD == 1
 const float CAPTURE_TRACE_SAMPLE = 5.0;
-const float CAPTURE_CELL_BOUNDARY = 6.0;
 
 void capturePoint(float kind, vec3 position, float distance)
 {
@@ -41,30 +40,6 @@ void capturePoint(float kind, vec3 position, float distance)
     capture_count++;
 }
 
-// Uniform stepping does not walk cell faces. Draw the geometric crossings separately.
-void captureCellBoundaries(float end)
-{
-    float entry = ray.start_distance;
-    if (end <= entry) return;
-
-    ivec3 coords = positionToCellCoords(ray.start_position);
-    vec3 far_distances = cellCoordsToFarDistances(coords);
-    vec3 step_distances = abs(ray.inv_direction);
-
-    for (int i = 0; i <= MAX_CELLS; ++i)
-    {
-        ivec3 exit_step;
-        float face = intersectCellFarDistances(coords, far_distances, exit_step);
-        if (face >= end) break;
-        if (face > entry)
-            capturePoint(CAPTURE_CELL_BOUNDARY, camera.position + ray.direction * face, face);
-
-        coords += exit_step * ray.signs;
-        if (any(lessThan(coords, ivec3(0))) || any(greaterThan(coords, u_volume.dimensions))) break;
-        far_distances = advanceCellFarDistances(far_distances, step_distances, face, exit_step);
-        entry = max(entry, face);
-    }
-}
 #endif
 
 #if SKIPPING_ENABLED == 1

@@ -67,6 +67,7 @@
 #variant-result:empty { display: none; }
 #ray-inspection { display: grid; gap: 8px; }
 #ray-inspection .control-group { gap: 6px; }
+#ray-inspection .ray-fill-setting { margin-inline-start: 18px; }
 #select-ray { justify-self: start; }
 #ray-inspection-status { margin: 0; color: var(--muted); font-size: 12px; }
 #ray-inspection-status:empty { display: none; }

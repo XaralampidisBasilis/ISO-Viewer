@@ -7,16 +7,17 @@ import profileShader from '../../../shaders/iso_viewer/profile.glsl'
 import { appendBox } from './RayInspectionGeometry'
 import { decodeRayCapture } from './RayInspectionCapture'
 import { drawRayProfile } from './RayIntensityProfile'
+import { candidateColor, crossingColor, hitColor, hitRingColor, pathColor, skipColor, spanColors, testedColor } from './RayInspectionColors'
 
 const chooseRay = 'Select ray, then click the scan. Orbit to inspect the path from the side.'
 export const rayColor = '#ffffff'
-export const skipColor = '#53c9f4'
-export const candidateColor = '#ffbd57'
-const hitColor = '#ff88a1'
-const crossingOutlineColor = new THREE.Color('#211d20').toArray().join(', ')
+export { candidateColor, skipColor }
+const spanRGB = Object.fromEntries(Object.entries(spanColors).map(([kind, color]) =>
+    [kind, new Float32Array(new THREE.Color(color).toArray())]))
 const boundaryTolerance = 1e-5
 const profileSamples = 320
 const resultLayers = ['profile', 'shading', 'summary']
+const fillOutlines = { candidateBlockFill: 'candidateBlocks', testedCellFill: 'testedCells', skipRegionFill: 'skipRegions' }
 const presets = {
     full: [],
     coarse: ['testedCells', 'cellCrossings', 'traceSamples'],
@@ -94,8 +95,11 @@ export default class RayTraversalOverlay
             this.layers[rayLayer] = group
             this.group.add(group)
         }
-        this.layers.clippingBounds = new THREE.Group()
-        this.group.add(this.layers.clippingBounds)
+        for (const layer of ['clippingBounds', 'skipCrossings', 'coarsePath', 'hitLabel'])
+        {
+            this.layers[layer] = new THREE.Group()
+            this.group.add(this.layers[layer])
+        }
         const { canvas, abort } = experience
         const options = { signal: abort.signal }
 
@@ -105,20 +109,22 @@ export default class RayTraversalOverlay
         this.panel.addEventListener('change', ({ target }) =>
         {
             const layer = target.dataset.rayLayer
+            const previousTestedCells = this.preferences.testedCells
             if (layer)
             {
                 this.preferences[this.preferenceKey(layer)] = target.checked
-                if (layer === 'shading' && this.profile) this.showProfile()
             }
             else if (target === this.preset && Object.hasOwn(presets, target.value))
             {
                 for (const { dataset: { rayLayer } } of this.layerControls)
                 {
-                    if (resultLayers.includes(rayLayer) || !this.layerAvailable(rayLayer)) continue
+                    if (resultLayers.includes(rayLayer) || fillOutlines[rayLayer] || !this.layerAvailable(rayLayer)) continue
                     this.preferences[this.preferenceKey(rayLayer)] = this.presetVisibility(target.value, rayLayer)
                 }
             }
             this.syncLayers()
+            if (this.profile && (layer === 'shading' || previousTestedCells !== this.preferences.testedCells))
+                this.showProfile()
             this.experience.invalidate()
         }, options)
         canvas.addEventListener('pointerdown', event =>
@@ -257,8 +263,9 @@ export default class RayTraversalOverlay
     layerAvailable(layer)
     {
         const { MARCHING_METHOD, SKIPPING_ENABLED } = this.viewer.material.defines
-        if (['candidateBlocks', 'skipRegions', 'blockCrossings'].includes(layer)) return SKIPPING_ENABLED === 1
-        if (layer === 'testedCells') return MARCHING_METHOD === 0
+        const outline = fillOutlines[layer] ?? layer
+        if (['candidateBlocks', 'skipRegions', 'blockCrossings'].includes(outline)) return SKIPPING_ENABLED === 1
+        if (outline === 'testedCells' || layer === 'cellCrossings') return MARCHING_METHOD === 0
         if (layer === 'traceSamples') return MARCHING_METHOD === 1
         return true
     }
@@ -272,15 +279,22 @@ export default class RayTraversalOverlay
     syncLayers()
     {
         const { configs } = this.experience
+        const ray = this.captureResult
+        const candidateBlocks = this.preferences[this.preferenceKey('candidateBlocks')]
+        const skipRegions = this.preferences.skipRegions
         const eligible = []
         for (const input of this.layerControls)
         {
             const layer = input.dataset.rayLayer
             const available = this.layerAvailable(layer)
+            const outline = fillOutlines[layer]
             input.parentElement.hidden = !available
             input.checked = this.preferences[this.preferenceKey(layer)]
-            if (this.layers[layer]) this.layers[layer].visible = available && input.checked
-            if (available && !resultLayers.includes(layer)) eligible.push(input)
+            if (outline) input.disabled = !this.preferences[this.preferenceKey(outline)]
+            else if (layer === 'blockCrossings') input.disabled = !candidateBlocks && !skipRegions
+            else if (layer === 'cellCrossings') input.disabled = !this.preferences.testedCells
+            if (this.layers[layer]) this.layers[layer].visible = available && input.checked && !input.disabled
+            if (available && !outline && !resultLayers.includes(layer)) eligible.push(input)
         }
         this.elements['ray-wireframe-options'].hidden =
             !['candidateBlocks', 'testedCells', 'skipRegions'].some(layer => this.layerAvailable(layer))
@@ -290,12 +304,49 @@ export default class RayTraversalOverlay
             (preset !== 'coarse' || !coarse.disabled) &&
             eligible.every(input => input.checked === this.presetVisibility(preset, input.dataset.rayLayer))) ?? 'custom'
 
+        const blockCrossings = this.layerAvailable('blockCrossings') && this.preferences.blockCrossings
+        this.layers.blockCrossings.visible = blockCrossings && candidateBlocks
+        this.layers.skipCrossings.visible = blockCrossings && skipRegions
+        const coarsePath = ray && this.displaySpans(ray) !== ray.spans
+        this.layers.path.visible = this.preferences.path && !coarsePath
+        this.layers.coarsePath.visible = this.preferences.path && Boolean(coarsePath)
+        if (ray) this.syncPathColors(ray, candidateBlocks, skipRegions)
+        this.layers.hitLabel.visible = this.preferences.labels && this.preferences.hit
         this.layers.clippingBounds.visible = this.preferences.bounds && (configs.boundingBoxEnabled || configs.boundingBoxVisible)
         this.results.hidden = !configs.rayInspectionVisible || !this.captureResult
         const validRay = this.captureResult?.hitState >= 0
         this.elements['profile-panel'].hidden = !this.preferences.profile || !this.profile
         this.elements['ray-profile-unavailable'].hidden = !this.preferences.profile || !this.profileError
         this.elements['ray-summary-panel'].hidden = !validRay || !this.preferences.summary
+    }
+
+    syncPathColors(ray, candidateBlocks, skipRegions)
+    {
+        const colorsByKind = {
+            ...spanRGB,
+            skipped: skipRegions ? spanRGB.skipped : spanRGB.unclassified,
+            candidate: candidateBlocks ? spanRGB.candidate : spanRGB.unclassified,
+        }
+        for (const [layer, spans] of [['path', ray.spans], ['coarsePath', ray.coarseSpans]])
+        {
+            const line = this.layers[layer].children[0]
+            if (!line) continue
+
+            // Both endpoints share an interleaved RGB buffer.
+            const colors = line.geometry.getAttribute('instanceColorStart').data
+            const { array, stride } = colors
+            let changed = false
+            for (const [index, { kind }] of spans.entries())
+            {
+                const rgb = colorsByKind[kind]
+                const offset = index * stride
+                if (array[offset] === rgb[0] && array[offset + 1] === rgb[1] && array[offset + 2] === rgb[2]) continue
+                array.set(rgb, offset)
+                array.set(rgb, offset + 3)
+                changed = true
+            }
+            if (changed) colors.needsUpdate = true
+        }
     }
 
     /** Run only after map updates finish, outside preprocessing measurements and ordinary frames. */
@@ -561,18 +612,26 @@ export default class RayTraversalOverlay
         }
     }
 
+    displaySpans(ray)
+    {
+        return this.preferences.testedCells ? ray.spans : ray.coarseSpans
+    }
+
     showProfile()
     {
         const ray = this.captureResult
         const canvas = this.elements['ray-profile']
-        drawRayProfile(canvas, this.profile, ray, this.preferences.shading)
+        const spans = this.preferences.shading ? this.displaySpans(ray) : []
+        drawRayProfile(canvas, this.profile, ray, spans)
 
-        const shading = this.preferences.shading
-            ? ' Amber shading marks tested and candidate intervals.' +
-                (ray.skippingEnabled ? ' Cyan shading marks skipped intervals.' : '')
-            : ''
+        const kinds = new Set(spans.map(({ kind }) => kind))
+        const shading = [
+            kinds.has('skipped') ? ' Blue shading marks skipped intervals.' : '',
+            kinds.has('candidate') ? ' Amber shading marks candidate intervals.' : '',
+            kinds.has('tested') ? ' Pink shading marks DDA-tested intervals.' : '',
+        ].join('')
         const hit = ray.hitState === 1
-            ? ` Pink marks the first hit at ${ray.hitDistance.toFixed(2)} mm with value ${this.profile.hitValue.toFixed(6)}.`
+            ? ` A rose point with a white ring marks the first hit at ${ray.hitDistance.toFixed(2)} mm with value ${this.profile.hitValue.toFixed(6)}.`
             : ' No surface hit.'
         canvas.setAttribute('aria-label',
             `Normalized intensity from volume entry to exit. Isovalue ${ray.isovalue.toFixed(3)}.${shading}${hit}`)
@@ -588,26 +647,31 @@ export default class RayTraversalOverlay
             for (const { minimum, maximum } of regions) appendBox(positions, minimum, maximum, dimensions, edges)
             return positions
         }
-        this.addLines('skipRegions', boxes(ray.skipRegions), skipColor, 1.5, 10, 0.8)
+        this.addBoxFill('skipRegionFill', ray.skipRegions, skipColor, 0.06)
+        this.addBoxFill('candidateBlockFill', ray.uniqueBlocks, candidateColor, 0.06)
+        this.addBoxFill('testedCellFill', ray.uniqueCells, testedColor, 0.08)
+        this.addLines('skipRegions', boxes(ray.skipRegions), skipColor, 1.25, 10, 0.8)
         this.addLines('candidateBlocks', boxes(ray.uniqueBlocks), candidateColor, 1.5, 10, 0.8)
-        const cells = boxes(ray.uniqueCells, ray.skippingEnabled ? new Set() : undefined)
-        if (ray.skippingEnabled) this.addLines('testedCells', cells, hitColor, 1.25, 10.5)
-        else this.addLines('testedCells', cells, candidateColor, 1.5, 10, 0.8)
+        this.addLines('testedCells', boxes(ray.uniqueCells, new Set()), testedColor, 1.25, 10.5)
 
-        const path = [], colors = [], extension = []
-        for (const { entry, exit, kind } of ray.spans)
+        const addPath = (layer, spans) =>
         {
-            const color = kind === 'skipped' ? skipColor
-                : ray.uniformStepping || kind === 'unclassified' ? rayColor : candidateColor
-            const rgb = new THREE.Color(color).toArray()
-            path.push(...at(entry).toArray(), ...at(exit).toArray())
-            colors.push(...rgb, ...rgb)
+            const positions = [], colors = []
+            for (const { entry, exit, kind } of spans)
+            {
+                const rgb = spanRGB[kind]
+                positions.push(...at(entry).toArray(), ...at(exit).toArray())
+                colors.push(...rgb, ...rgb)
+            }
+            this.addLines(layer, positions, rayColor, 2, 11, 1, colors)
         }
+        addPath('path', ray.spans)
+        if (ray.coarseSpans !== ray.spans) addPath('coarsePath', ray.coarseSpans)
+        const extension = []
         for (const [start, end] of [[ray.volumeEntry, ray.start], [ray.end, ray.volumeExit]])
             if (end > start) extension.push(...at(start).toArray(), ...at(end).toArray())
-        const dashed = this.addLines('extension', extension, rayColor, 2, 11, 0.22)
+        const dashed = this.addLines('extension', extension, pathColor, 2, 11, 0.22)
         if (dashed) useScreenSpaceDashes(dashed.material)
-        this.addLines('path', path, rayColor, 2, 11, 1, colors)
 
         const crossings = distances =>
         {
@@ -622,32 +686,29 @@ export default class RayTraversalOverlay
             }
             return points
         }
-        const blockIntervals = ray.uniformStepping ? ray.skipRegions : [...ray.skipRegions, ...ray.candidateBlocks]
-        this.addCrossings('blockCrossings', crossings(blockIntervals.flatMap(({ entry, exit }) => [entry, exit])))
+        this.addCrossings('blockCrossings', crossings(ray.candidateBlocks.flatMap(({ entry, exit }) => [entry, exit])))
+        this.addCrossings('skipCrossings', crossings(ray.skipRegions.flatMap(({ entry, exit }) => [entry, exit])))
 
         if (ray.uniformStepping)
         {
-            const skips = ray.spans.filter(span => span.kind === 'skipped')
-            const cellPoints = ray.cellBoundaries
-                .filter(({ distance }) => distance > ray.start + boundaryTolerance &&
-                    !skips.some(({ entry, exit }) => distance > entry + boundaryTolerance && distance < exit - boundaryTolerance))
-                .map(({ position }) => this.local(position))
-            this.addPoints('cellCrossings', cellPoints, '#211d20', 4, 12)
-            this.addPoints('cellCrossings', cellPoints, rayColor, 2, 13)
-            this.addCrossings('traceSamples', ray.traceSamples.map(({ position }) => this.local(position)), candidateColor)
+            this.addCrossings('traceSamples', ray.traceSamples.map(({ position }) => this.local(position)), testedColor)
         }
         else
         {
             const points = crossings(ray.testedCells.map(({ exit }) => exit))
-            if (ray.skippingEnabled) this.addCrossings('cellCrossings', points)
-            else this.addPoints('cellCrossings', points, '#ffd18a', 2, 14)
+            this.addCrossings('cellCrossings', points)
         }
 
         if (ray.bounds) this.addCrossings('clippingBounds', [at(ray.bounds.start), at(ray.bounds.end)])
         this.addMarker('bounds', [at(ray.volumeEntry), at(ray.volumeExit)], rayColor, 10, 15)
-        this.addEndpointLabel(at(ray.volumeEntry), 'Entry', -16)
-        this.addEndpointLabel(at(ray.volumeExit), 'Exit', 16)
-        if (ray.hitState === 1) this.addMarker('hit', [this.local(ray.hit)], hitColor, 10, 16)
+        this.addLabel('labels', at(ray.volumeEntry), 'Entry', -16)
+        this.addLabel('labels', at(ray.volumeExit), 'Exit', 16)
+        if (ray.hitState === 1)
+        {
+            const hit = this.local(ray.hit)
+            this.addPoints('hit', [hit], hitColor, 12, 16, { centerSize: 9, rimColor: hitRingColor })
+            this.addLabel('hitLabel', hit, 'Hit', 0, 18)
+        }
     }
 
     showSummary(ray)
@@ -676,9 +737,37 @@ export default class RayTraversalOverlay
         for (const [id, value] of Object.entries(values)) this.elements[id].textContent = value.toLocaleString()
     }
 
-    addCrossings(layer, positions, color = rayColor)
+    addBoxFill(layer, regions, color, opacity)
     {
-        this.addPoints(layer, positions, color, 8, 14, null, 5)
+        if (!regions.length) return
+
+        const geometry = new THREE.BoxGeometry(1, 1, 1)
+        const material = new THREE.MeshBasicMaterial({
+            color, opacity, transparent: true, depthTest: false, depthWrite: false,
+        })
+        const boxes = new THREE.InstancedMesh(geometry, material, regions.length)
+        const { dimensions } = this.experience.computes.volumeMap
+        const matrix = new THREE.Matrix4()
+        const lo = new THREE.Vector3()
+        const hi = new THREE.Vector3()
+        const size = new THREE.Vector3()
+        const center = new THREE.Vector3()
+        regions.forEach(({ minimum, maximum }, index) =>
+        {
+            lo.fromArray(minimum).divide(dimensions)
+            hi.fromArray(maximum).divide(dimensions)
+            size.subVectors(hi, lo)
+            center.lerpVectors(lo, hi, 0.5).subScalar(0.5)
+            matrix.makeScale(size.x, size.y, size.z).setPosition(center)
+            boxes.setMatrixAt(index, matrix)
+        })
+        boxes.renderOrder = 9
+        this.layers[layer].add(boxes)
+    }
+
+    addCrossings(layer, positions, color = crossingColor)
+    {
+        this.addPoints(layer, positions, color, 8, 14, { centerSize: 5 })
     }
 
     addLines(layer, positions, color, linewidth, order, opacity = 1, colors)
@@ -695,7 +784,7 @@ export default class RayTraversalOverlay
         return lines
     }
 
-    addPoints(layer, positions, color, size, order, map = null, centerSize = size)
+    addPoints(layer, positions, color, size, order, { map = null, centerSize = size, rimColor = '#211d20' } = {})
     {
         if (!positions.length) return
         const material = new THREE.PointsMaterial({
@@ -708,7 +797,7 @@ export default class RayTraversalOverlay
             // retain their rims when the points overlap on screen.
             const outline = centerSize < size ? `
                 float rim = smoothstep(${centerRadius} - edgeWidth, ${centerRadius}, radius);
-                diffuseColor.rgb = mix(diffuseColor.rgb, vec3(${crossingOutlineColor}), rim);
+                diffuseColor.rgb = mix(diffuseColor.rgb, vec3(${new THREE.Color(rimColor).toArray().join(', ')}), rim);
             ` : ''
             material.customProgramCacheKey = () => outline
             material.onBeforeCompile = shader =>
@@ -744,10 +833,10 @@ export default class RayTraversalOverlay
             this.hitMarkerTexture = new THREE.CanvasTexture(canvas)
             this.hitMarkerTexture.colorSpace = THREE.SRGBColorSpace
         }
-        this.addPoints(layer, positions, color, size, order, this.hitMarkerTexture)
+        this.addPoints(layer, positions, color, size, order, { map: this.hitMarkerTexture })
     }
 
-    addEndpointLabel(position, text, offsetY)
+    addLabel(layer, position, text, offsetY, offsetX = 0)
     {
         const canvas = document.createElement('canvas')
         canvas.width = canvas.height = 128
@@ -760,11 +849,11 @@ export default class RayTraversalOverlay
         context.lineJoin = 'round'
         context.strokeStyle = '#371f2a'
         context.fillStyle = rayColor
-        context.strokeText(text, 32, 32 + offsetY)
-        context.fillText(text, 32, 32 + offsetY)
+        context.strokeText(text, 32 + offsetX, 32 + offsetY)
+        context.fillText(text, 32 + offsetX, 32 + offsetY)
         const map = new THREE.CanvasTexture(canvas)
         map.colorSpace = THREE.SRGBColorSpace
-        this.addPoints('labels', [position], rayColor, 64, 17, map)
+        this.addPoints(layer, [position], rayColor, 64, 17, { map })
     }
 
     clearGeometry()
@@ -776,6 +865,7 @@ export default class RayTraversalOverlay
                 child.geometry.dispose()
                 if (child.material.map !== this.hitMarkerTexture) child.material.map?.dispose()
                 child.material.dispose()
+                child.dispose?.()
             }
             layer.clear()
         }

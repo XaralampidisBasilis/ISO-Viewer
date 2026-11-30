@@ -1,6 +1,5 @@
 
 #include "../march_blocks/start_block"
-#include "./start_trace"
 
 #if SKIPPING_STRATEGY == 0
 for (int k = 0; k < MAX_BLOCKS && max_blocks != 0; k++)
@@ -10,24 +9,35 @@ for (int k = 0; k < MAX_GROUPS && max_blocks != 0; k++)
 {
     #include "../march_blocks/advance_blocks"
 
-    if (!(block.occupied || block.terminated)) continue;
+    if (!block.occupied)
+    {
+        if (block.terminated)
+        {
+            trace.terminated = true;
+            break;
+        }
+        continue;
+    }
 
     if (max_traces == 0) break;
+    float trace_end = min(block.exit_distance, ray.end_distance);
+    if (trace_end <= block.entry_distance) continue;
 
     #include "./start_trace"
 
-    for (int i = 0; i < MAX_TRACES_IN_BLOCK && max_traces != 0; i++)
+    // One extra iteration allows for rounding at the last full step.
+    for (int i = 0; i <= MAX_TRACES_IN_BLOCK && max_traces != 0; i++)
     {
         --max_traces;
         #include "./update_trace"
         #include "./intersected_trace"
 
-        if (trace.intersected || trace.terminated || trace.distance > block.exit_distance) break;
-    }   
+        if (trace.intersected || trace.distance >= trace_end) break;
+    }
 
-    if (trace.intersected || trace.terminated) break; 
-
-    if (max_traces == 0 && (!block.occupied || trace.distance >= ray.end_distance || trace.distance < block.exit_distance)) break;
+    trace.terminated = trace.distance >= ray.end_distance;
+    if (trace.intersected || trace.terminated) break;
+    if (max_traces == 0 && trace.distance < trace_end) break;
 }
 
 #include "./end_trace"

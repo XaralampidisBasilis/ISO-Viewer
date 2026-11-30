@@ -1,11 +1,8 @@
 
-trace.spacing = ray.spacing / 5.0;
-
 // start trace
 #if SKIPPING_ENABLED == 1
-// Snap in local block coordinates to preserve ISO's existing jitter phase.
-trace.distance = block.entry_distance + snapTraceDistanceFloor(0.0, trace.spacing, -random(block.entry_position));
-trace.position = camera.position + ray.direction * trace.distance;
+trace.distance = block.entry_distance;
+trace.position = block.entry_position;
 
 #else
 trace.distance = ray.start_distance + snapTraceDistanceFloor(0.0, trace.spacing, -random(ray.start_position));
