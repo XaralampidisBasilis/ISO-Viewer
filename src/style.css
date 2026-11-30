@@ -260,6 +260,11 @@ progress { width: min(175px, 100%); height: 6px; accent-color: var(--accent); }
 }
 .ray-results-header h2 { margin: 0; font-size: 15px; }
 .ray-results-body { display: grid; align-content: start; gap: 14px; padding: 11px; }
+.ray-capture-context { display: grid; gap: 3px; }
+#ray-outcome { margin: 0; font-size: 13px; font-weight: 700; }
+.ray-summary-details { margin-top: 8px; font-size: 12px; }
+.ray-summary-details summary { cursor: pointer; color: var(--muted); }
+.ray-summary-details table { margin-top: 6px; }
 #profile-panel { display: grid; gap: 7px; }
 #ray-profile { display: block; width: 100%; min-width: 0; height: auto; background: #211d20; }
 .profile-axis-label { color: var(--muted); font-size: 11px; text-align: center; }

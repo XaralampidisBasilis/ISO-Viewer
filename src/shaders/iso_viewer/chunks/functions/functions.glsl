@@ -5,11 +5,14 @@
 #include "./compute_octant"
 #include "./positionToCellCoords"
 #include "./positionToBlockCoords"
-#include "./startCellCoordsInBlock"
 #include "./snapTraceDistance"
 
 #if SKIPPING_ENABLED == 1 && (SKIPPING_METHOD == 0 || MARCHING_METHOD == 0)
 #include "./block_dda"
+#endif
+
+#if SKIPPING_ENABLED == 1 && MARCHING_METHOD == 0
+#include "./startCellCoordsInBlock"
 #endif
 
 #if MARCHING_METHOD == 0

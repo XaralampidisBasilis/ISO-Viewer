@@ -56,6 +56,7 @@
                     <button type="button" data-control-panel="propagation-panel" aria-controls="propagation-panel">Propagation</button>
                     <button type="button" data-control-panel="shading-panel" aria-controls="shading-panel">Shading</button>
                     <button type="button" data-control-panel="overlays-panel" aria-controls="overlays-panel">Overlays</button>
+                    <button type="button" data-control-panel="ray-inspection-panel" aria-controls="ray-inspection-panel">Ray inspection</button>
                     <button type="button" data-control-panel="kernels-panel" aria-controls="kernels-panel">Kernels</button>
                     <button type="button" data-control-panel="debug-panel" aria-controls="debug-panel">Debug</button>
                 </div>
@@ -209,12 +210,50 @@
                         <label class="check-setting"><input type="checkbox" id="toggle-occupancy-wireframe"> Occupancy wireframe</label>
                         <label class="check-setting"><input type="checkbox" id="toggle-bounding-box"> Bounding box</label>
                         <label class="check-setting"><input type="checkbox" id="toggle-volume-box"> Volume box</label>
-                        <label class="check-setting"><input type="checkbox" data-config="rayInspectionVisible"> Ray inspection</label>
+                    </section>
+
+                    <section class="control-panel" id="ray-inspection-panel" aria-labelledby="ray-inspection-heading" hidden>
+                        <h2 id="ray-inspection-heading" tabindex="-1">Ray inspection</h2>
+                        <label class="check-setting"><input type="checkbox" data-config="rayInspectionVisible" aria-controls="ray-inspection"> Enable ray inspection</label>
                         <div id="ray-inspection" hidden>
                             <div class="ray-actions">
                                 <button type="button" id="select-ray" aria-pressed="false">Select ray</button>
                             </div>
                             <p id="ray-inspection-status" role="status">Select ray, then click the scan. Rotate to inspect the path.</p>
+                            <label class="select-setting">Visibility preset
+                                <select id="ray-preset">
+                                    <option value="full">Full traversal</option>
+                                    <option id="ray-coarse-preset" value="coarse">Skips and blocks</option>
+                                    <option value="fine">Cells or samples</option>
+                                    <option value="custom" disabled>Custom</option>
+                                </select>
+                            </label>
+                            <fieldset class="control-group" id="ray-wireframe-options">
+                                <legend>Wireframes</legend>
+                                <label class="check-setting"><input type="checkbox" data-ray-layer="candidateBlocks"> Candidate blocks</label>
+                                <label class="check-setting"><input type="checkbox" data-ray-layer="testedCells"> Tested cells</label>
+                                <label class="check-setting"><input type="checkbox" data-ray-layer="skipRegions"> Skipped regions</label>
+                            </fieldset>
+                            <fieldset class="control-group">
+                                <legend>Points</legend>
+                                <label class="check-setting"><input type="checkbox" data-ray-layer="blockCrossings"> Block and skip boundaries</label>
+                                <label class="check-setting"><input type="checkbox" data-ray-layer="cellCrossings"> Cell crossings</label>
+                                <label class="check-setting"><input type="checkbox" data-ray-layer="traceSamples"> Trace samples</label>
+                                <label class="check-setting"><input type="checkbox" data-ray-layer="bounds"> Volume and clipping bounds</label>
+                                <label class="check-setting"><input type="checkbox" data-ray-layer="hit"> First hit</label>
+                            </fieldset>
+                            <fieldset class="control-group">
+                                <legend>Ray path</legend>
+                                <label class="check-setting"><input type="checkbox" data-ray-layer="path"> Traversed path</label>
+                                <label class="check-setting"><input type="checkbox" data-ray-layer="extension"> Untraversed extension</label>
+                                <label class="check-setting"><input type="checkbox" data-ray-layer="labels"> Endpoint labels</label>
+                            </fieldset>
+                            <fieldset class="control-group">
+                                <legend>Results</legend>
+                                <label class="check-setting"><input type="checkbox" data-ray-layer="profile"> Intensity profile</label>
+                                <label class="check-setting"><input type="checkbox" data-ray-layer="shading"> Traversal shading</label>
+                                <label class="check-setting"><input type="checkbox" data-ray-layer="summary"> Summary</label>
+                            </fieldset>
                         </div>
                     </section>
 
@@ -244,22 +283,41 @@
                 <button type="button" id="toggle-ray-results" aria-expanded="true" aria-controls="ray-results-body" aria-label="Collapse ray results" title="Collapse ray results">▸</button>
             </header>
             <div class="ray-results-body" id="ray-results-body">
+                <div class="ray-capture-context">
+                    <p id="ray-outcome" role="status"></p>
+                    <p class="ray-results-note" id="ray-capture-settings"></p>
+                    <p class="ray-results-note" id="ray-hit-cell-note" hidden>DDA tested the hit cell beyond the recorded candidate blocks.</p>
+                </div>
                 <div id="profile-panel" hidden>
                     <canvas id="ray-profile" width="480" height="260" role="img"></canvas>
                     <div class="profile-axis-label">Distance (mm)</div>
                 </div>
                 <p class="ray-results-note" id="ray-profile-unavailable" role="status" hidden></p>
-                <table class="ray-summary">
-                    <caption>Summary</caption>
-                    <tbody>
-                        <tr><th scope="row" title="A skip visit can cross multiple blocks."><i class="ray-skip-swatch" aria-hidden="true"></i>Skipped regions</th><td id="ray-skipped-regions"></td></tr>
-                        <tr><th scope="row" title="Distinct blocks or cells crossed in the tested part of the ray."><i class="ray-candidate-swatch" aria-hidden="true"></i><span id="ray-candidate-label">Candidate blocks</span></th><td id="ray-occupied-blocks"></td></tr>
-                        <tr><th scope="row">Block visits</th><td id="ray-blocks"></td></tr>
-                        <tr><th scope="row">Cells</th><td id="ray-cells"></td></tr>
-                        <tr><th scope="row" id="ray-traces-label">Traces</th><td id="ray-traces"></td></tr>
-                        <tr><th scope="row" title="Instrumented volume, occupancy, and distance sampling calls during traversal.">Fetches</th><td id="ray-fetches"></td></tr>
-                    </tbody>
-                </table>
+                <div id="ray-summary-panel">
+                    <table class="ray-summary">
+                        <caption>Summary</caption>
+                        <tbody>
+                            <tr><th scope="row" title="One skipped region can span multiple blocks."><i class="ray-skip-swatch" aria-hidden="true"></i>Skipped regions</th><td id="ray-skipped-regions"></td></tr>
+                            <tr><th scope="row" title="Distinct candidate blocks along the ray."><i class="ray-candidate-swatch" aria-hidden="true"></i>Candidate blocks</th><td id="ray-occupied-blocks"></td></tr>
+                            <tr><th scope="row">Block visits</th><td id="ray-blocks"></td></tr>
+                            <tr><th scope="row">Tested cells</th><td id="ray-cells"></td></tr>
+                            <tr><th scope="row" title="Includes the initial samples used to seed a run.">Trace samples</th><td id="ray-traces"></td></tr>
+                            <tr><th scope="row" title="Instrumented volume, occupancy, and distance sampling calls during traversal.">Fetches</th><td id="ray-fetches"></td></tr>
+                        </tbody>
+                    </table>
+                    <details class="ray-summary-details">
+                        <summary>Counter details</summary>
+                        <table class="ray-summary" aria-label="Traversal counter details">
+                            <tbody>
+                                <tr><th scope="row">Cell visits</th><td id="ray-cell-visits"></td></tr>
+                                <tr><th scope="row">Trace steps</th><td id="ray-trace-steps"></td></tr>
+                                <tr><th scope="row">Volume fetches</th><td id="ray-volume-fetches"></td></tr>
+                                <tr><th scope="row">Occupancy fetches</th><td id="ray-occupancy-fetches"></td></tr>
+                                <tr><th scope="row">Distance fetches</th><td id="ray-distance-fetches"></td></tr>
+                            </tbody>
+                        </table>
+                    </details>
+                </div>
             </div>
         </aside>
         <footer class="workstation-status" aria-label="Rendering status">

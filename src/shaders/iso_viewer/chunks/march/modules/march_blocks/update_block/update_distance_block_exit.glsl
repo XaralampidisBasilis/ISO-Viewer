@@ -9,8 +9,6 @@ if (!single_block_step)
 
 block.exit_distance = intersectBlockFarDistances(block_far_planes, block_far_distances, block.exit_normal);
 
-ivec3 adjacent_block_coords = block.coords + block.exit_normal * ray.signs;
-
 #else
 
 block.exit_distance = intersect_box_exit(block.min_position, block.max_position, camera.position, ray.inv_direction, block.exit_normal);

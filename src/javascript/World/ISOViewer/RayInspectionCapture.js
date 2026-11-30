@@ -1,0 +1,125 @@
+import { Vector3 } from 'three'
+
+// Keep these values aligned with capture_ray.glsl.
+const intervalKinds = { 1: 'skipRegions', 3: 'candidateBlocks', 4: 'testedCells' }
+const traceSampleKind = 5
+const cellBoundaryKind = 6
+const boundsTolerance = 1e-4
+
+export function decodeRayCapture({ data, width }, settings, spacing)
+{
+    const value = (column, row, component) => data[(row * width + column) * 4 + component]
+    const vector = (column, row) => new Vector3().fromArray(data, (row * width + column) * 4)
+    const direction = vector(0, 1)
+    const hitState = value(0, 2, 3)
+    const volumeEntry = value(0, 3, 0)
+    const end = hitState === 1 ? value(0, 3, 2) : value(0, 1, 3)
+    const mmPerStep = direction.clone().multiply(spacing).length() * 1000
+    const ray = {
+        ...settings, direction, hitState, volumeEntry, end, mmPerStep,
+        origin: vector(0, 0),
+        hit: vector(0, 2),
+        start: value(0, 0, 3),
+        volumeExit: value(0, 3, 1),
+        hitDistance: (end - volumeEntry) * mmPerStep,
+        bounds: value(1, 2, 2) === 1 ? { start: value(1, 2, 0), end: value(1, 2, 1) } : null,
+        stats: {
+            cellVisits: value(1, 0, 1),
+            traceSteps: value(1, 0, 2),
+            blockVisits: value(1, 0, 3),
+            volumeFetches: value(1, 1, 0),
+            occupancyFetches: value(1, 1, 1),
+            distanceFetches: value(1, 1, 2),
+        },
+        skipRegions: [], candidateBlocks: [], testedCells: [], traceSamples: [], cellBoundaries: [],
+    }
+    for (let column = 2; column < value(1, 0, 0) + 2; column++)
+    {
+        const kind = value(column, 0, 3)
+        const entry = value(column, 1, 3)
+        if (kind === traceSampleKind || kind === cellBoundaryKind)
+        {
+            const points = kind === traceSampleKind ? ray.traceSamples : ray.cellBoundaries
+            points.push({ position: vector(column, 0), distance: entry })
+            continue
+        }
+
+        const exit = value(column, 2, 3)
+        const region = intervalKinds[kind]
+        const candidateAtHit = region !== 'skipRegions' && hitState === 1 && entry === end
+        const records = ray[region]
+        if (!records || (entry >= end && !candidateAtHit) || exit <= ray.start) continue
+        records.push({
+            minimum: vector(column, 0).toArray(),
+            maximum: vector(column, 1).toArray(),
+            coords: vector(column, 2).toArray(),
+            entry, exit: Math.min(exit, end),
+        })
+    }
+
+    ray.spans = traversalSpans(ray)
+    ray.uniqueBlocks = distinctRegions(ray.candidateBlocks)
+    ray.uniqueCells = distinctRegions(ray.testedCells)
+    if (ray.hitState === 1 && ray.skippingEnabled && !ray.uniformStepping)
+    {
+        const hit = ray.hit.toArray()
+        const containsHit = ({ minimum, maximum }) => hit.every((value, axis) =>
+            value >= minimum[axis] - boundsTolerance && value <= maximum[axis] + boundsTolerance)
+        ray.hitOutsideCandidateBlocks = ray.uniqueCells.some(containsHit) && !ray.uniqueBlocks.some(containsHit)
+    }
+
+    const skippedSpans = ray.spans.filter(span => span.kind === 'skipped')
+    ray.skippedCount = 0
+    let index = 0
+    for (const { entry, exit } of [...ray.skipRegions].sort((a, b) => a.entry - b.entry))
+    {
+        while (index < skippedSpans.length && skippedSpans[index].exit <= entry) index++
+        if (index < skippedSpans.length && skippedSpans[index].entry < exit) ray.skippedCount++
+    }
+    return ray
+}
+
+function distinctRegions(regions)
+{
+    return [...new Map(regions.map(region => [region.coords.join(','), region])).values()]
+}
+
+// Partition the ray into disjoint spans. Fine DDA tests take precedence over
+// coarse regions, including the terminal march through an empty region.
+function traversalSpans(ray)
+{
+    if (ray.end <= ray.start || ray.hitState < 0) return []
+    const kinds = ['unclassified', 'skipped', 'candidate', 'tested']
+    const endpoints = []
+    const add = (regions, kind) =>
+    {
+        for (const { entry, exit } of regions)
+        {
+            if (exit <= entry) continue
+            endpoints.push({ distance: entry, kind, delta: 1 }, { distance: exit, kind, delta: -1 })
+        }
+    }
+    add([{ entry: ray.start, exit: ray.end }], 0)
+    add(ray.skipRegions, 1)
+    add(ray.candidateBlocks, 2)
+    add(ray.testedCells, 3)
+    if (ray.uniformStepping && !ray.skippingEnabled)
+        add([{ entry: ray.start, exit: ray.end }], 3)
+
+    const active = [0, 0, 0, 0]
+    const spans = []
+    let entry = ray.start
+    for (const { distance, kind, delta } of endpoints.sort((a, b) => a.distance - b.distance))
+    {
+        if (distance > entry)
+        {
+            const kind = kinds[active.findLastIndex(count => count > 0)]
+            const previous = spans.at(-1)
+            if (previous?.kind === kind) previous.exit = distance
+            else spans.push({ entry, exit: distance, kind })
+        }
+        active[kind] += delta
+        entry = distance
+    }
+    return spans
+}

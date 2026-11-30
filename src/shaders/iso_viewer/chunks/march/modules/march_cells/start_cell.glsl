@@ -3,9 +3,7 @@
 #if SKIPPING_ENABLED == 1
 cell.exit_distance = block.entry_distance;
 cell.exit_position = block.entry_position;
-cell.coords = block.occupied
-    ? startCellCoordsInBlock(block.current_coords, cell.exit_position)
-    : positionToCellCoords(cell.exit_position);
+cell.coords = startCellCoordsInBlock(block.current_coords, cell.exit_position, cell.exit_distance);
 
 #else
 cell.exit_distance = ray.start_distance;

@@ -20,11 +20,18 @@ vec3 blockPlanesToFarDistances(vec3 farPlanes)
     return mix(distances, vec3(uintBitsToFloat(0x7f800000u)), isinf(ray.inv_direction));
 }
 
-vec3 distanceBlockCoordsToFarDistances(ivec3 coords)
+ivec3 rayGridCoords(vec3 position, float distance, int size)
 {
-    vec3 minPosition = vec3(coords * u_volume.block_size) - 0.5;
-    vec3 maxPosition = vec3((coords + 1) * u_volume.block_size) - 0.5;
-    return blockPlanesToFarDistances(blockBoundsToFarPlanes(minPosition - 0.001, maxPosition + 0.001));
+    ivec3 coords = ivec3(floor((position + 0.5) / float(size)));
+    vec3 nearPlanes = vec3((coords + max(-ray.signs, ivec3(0))) * size) - 0.5;
+    vec3 farPlanes = vec3((coords + max(ray.signs, ivec3(0))) * size) - 0.5;
+    vec3 nearDistances = (nearPlanes - camera.position) * ray.inv_direction;
+    vec3 farDistances = (farPlanes - camera.position) * ray.inv_direction;
+    // The reconstructed position can round to either side of a face. Compare
+    // its exact plane distance to select the region the ray enters.
+    ivec3 forward = ivec3(lessThanEqual(farDistances, vec3(distance)));
+    ivec3 backward = ivec3(greaterThan(nearDistances, vec3(distance)));
+    return coords + (forward - backward) * ray.signs * ivec3(not(isinf(ray.inv_direction)));
 }
 
 float intersectBlockFarDistances(vec3 farPlanes, inout vec3 farDistances, out ivec3 exitStep)

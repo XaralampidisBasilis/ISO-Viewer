@@ -26,9 +26,6 @@ block.span_distance = block.exit_distance - block.entry_distance;
 // compute next coordinates
 block.coords += block.exit_normal * ray.signs;
 
-// compute termination condition
-block.terminated = block.exit_distance > ray.end_distance;
-
 // update stats
 #if DEBUG_ENABLED == 1
 stats.num_blocks += 1;

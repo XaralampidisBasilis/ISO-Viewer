@@ -17,6 +17,12 @@ block.current_coords = block.coords;
 #include "./update_block/update_block_extended_anisotropic"
 #endif    
 
+#if MARCHING_METHOD == 0
+block.terminated = block.exit_distance >= ray.end_distance;
+#else
+block.terminated = block.exit_distance > ray.end_distance;
+#endif
+
 #if RAY_CAPTURE == 1
 captureBlock();
 #endif

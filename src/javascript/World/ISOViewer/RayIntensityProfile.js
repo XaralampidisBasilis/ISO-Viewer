@@ -1,17 +1,18 @@
 /** Match the MIP inspector's profile, marking ISO's first crossing rather than a maximum. */
-export function drawRayProfile(canvas, profile, ray)
+export function drawRayProfile(canvas, profile, ray, showShading)
 {
     const context = canvas.getContext('2d')
     if (!context) throw new Error('Could not draw the ray intensity profile.')
 
-    const { values, length, hitDistance, hitValue, isovalue } = profile
+    const { values, length, hitValue } = profile
+    const { hitDistance, isovalue, mmPerStep } = ray
     const { width, height } = canvas
     const left = 42, right = width - 12, top = 18, bottom = height - 20
     const minimum = Math.min(0, ...values, hitValue)
     const maximum = Math.max(1, ...values, hitValue)
     const x = distance => left + distance / length * (right - left)
     const y = value => bottom - (value - minimum) / (maximum - minimum) * (bottom - top)
-    const distanceAt = distance => (distance - ray.volumeEntry) * profile.mmPerStep
+    const distanceAt = distance => (distance - ray.volumeEntry) * mmPerStep
 
     context.clearRect(0, 0, width, height)
     context.font = '19px system-ui'
@@ -34,15 +35,14 @@ export function drawRayProfile(canvas, profile, ray)
         context.fillRect(a, top, b - a, bottom - top)
     }
 
-    if (ray.skippingEnabled)
+    if (showShading)
     {
-        for (const event of ray.events)
+        for (const { entry, exit, kind } of ray.spans)
         {
-            if (event.kind === 1) shadeInterval(event.entry, event.exit, 'rgba(83, 201, 244, .25)')
-            else if (event.kind === 3) shadeInterval(event.entry, event.exit, candidateShade)
+            if (kind === 'skipped') shadeInterval(entry, exit, 'rgba(83, 201, 244, .25)')
+            else if (kind === 'candidate' || kind === 'tested') shadeInterval(entry, exit, candidateShade)
         }
     }
-    else shadeInterval(ray.start, ray.end, candidateShade)
 
     context.strokeStyle = '#bc7185'
     context.lineWidth = 4
