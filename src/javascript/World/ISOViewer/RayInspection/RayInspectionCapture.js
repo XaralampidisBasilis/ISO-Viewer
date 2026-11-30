@@ -1,5 +1,11 @@
 import { Vector3 } from 'three'
 
+// The offscreen target stores one RGBA pixel per row and event column.
+// The first two columns are headers. See chunks/capture/write_capture.glsl.
+export const captureHeaderColumns = 2
+export const captureRows = 4
+export const rgbaChannels = 4
+
 // Keep these values aligned with capture_ray.glsl.
 const bernsteinRejectedCellKind = 6
 const intervalKinds = { 1: 'skipRegions', 3: 'candidateBlocks', 4: 'testedCells', [bernsteinRejectedCellKind]: 'testedCells' }
@@ -8,8 +14,9 @@ const boundsTolerance = 1e-4
 
 export function decodeRayCapture({ data, width }, settings, spacing)
 {
-    const value = (column, row, component) => data[(row * width + column) * 4 + component]
-    const vector = (column, row) => new Vector3().fromArray(data, (row * width + column) * 4)
+    const pixelOffset = (column, row) => (row * width + column) * rgbaChannels
+    const value = (column, row, component) => data[pixelOffset(column, row) + component]
+    const vector = (column, row) => new Vector3().fromArray(data, pixelOffset(column, row))
     const direction = vector(0, 1)
     const hitState = value(0, 2, 3)
     const volumeEntry = value(0, 3, 0)
@@ -33,8 +40,10 @@ export function decodeRayCapture({ data, width }, settings, spacing)
         },
         skipRegions: [], candidateBlocks: [], testedCells: [], traceSamples: [],
     }
-    for (let column = 2; column < value(1, 0, 0) + 2; column++)
+    const eventCount = value(1, 0, 0)
+    for (let index = 0; index < eventCount; index++)
     {
+        const column = captureHeaderColumns + index
         const kind = value(column, 0, 3)
         const entry = value(column, 1, 3)
         if (kind === traceSampleKind)
@@ -45,6 +54,7 @@ export function decodeRayCapture({ data, width }, settings, spacing)
 
         const exit = value(column, 2, 3)
         const region = intervalKinds[kind]
+        // A cell or block beginning at the hit still contributes its wireframe.
         const candidateAtHit = region !== 'skipRegions' && hitState === 1 && entry === end
         const records = ray[region]
         if (!records || (entry >= end && !candidateAtHit) || exit <= ray.start) continue
@@ -68,20 +78,27 @@ export function decodeRayCapture({ data, width }, settings, spacing)
         ray.hitOutsideCandidateBlocks = ray.uniqueCells.some(containsHit) && !ray.uniqueBlocks.some(containsHit)
     }
 
-    const skippedSpans = ray.spans.filter(span => span.kind === 'skipped')
-    ray.skippedCount = 0
-    let index = 0
-    for (const { entry, exit } of [...ray.skipRegions].sort((a, b) => a.entry - b.entry))
-    {
-        while (index < skippedSpans.length && skippedSpans[index].exit <= entry) index++
-        if (index < skippedSpans.length && skippedSpans[index].entry < exit) ray.skippedCount++
-    }
+    ray.skippedCount = countVisibleSkips(ray)
     return ray
 }
 
 function distinctRegions(regions)
 {
     return [...new Map(regions.map(region => [region.coords.join(','), region])).values()]
+}
+
+/** Count skips that contribute to the classified path, which can end inside a region. */
+function countVisibleSkips(ray)
+{
+    const skippedSpans = ray.spans.filter(span => span.kind === 'skipped')
+    let count = 0
+    let index = 0
+    for (const { entry, exit } of [...ray.skipRegions].sort((a, b) => a.entry - b.entry))
+    {
+        while (index < skippedSpans.length && skippedSpans[index].exit <= entry) index++
+        if (index < skippedSpans.length && skippedSpans[index].entry < exit) count++
+    }
+    return count
 }
 
 // Partition the ray into disjoint spans. Fine cell tests take precedence over

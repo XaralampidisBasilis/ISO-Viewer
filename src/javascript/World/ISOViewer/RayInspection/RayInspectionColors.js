@@ -1,3 +1,4 @@
+export const rayColor               = '#ffffff'
 export const skipColor              = '#63ddb5'
 export const skipStartColor         = '#80d8f8'
 export const candidateColor         = '#ffbd57'

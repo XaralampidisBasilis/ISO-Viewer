@@ -18,6 +18,7 @@ export function appendBox(positions, minimum, maximum, dimensions, edges)
     }
 }
 
+/** Intersect the ray line against each axis-aligned slab in grid space. */
 export function boxCrossingDistances(origin, direction, { minimum, maximum })
 {
     let entry = -Infinity

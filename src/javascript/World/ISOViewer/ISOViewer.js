@@ -7,7 +7,7 @@ import Configs from '../../Utils/Configs'
 import { debugCounterReference, occupancyMapView } from '../../Utils/DebugViews'
 import { propagationBudgetActive, propagationMaximums } from '../../Utils/Propagation'
 import ISOMaterial from './ISOMaterial'
-import RayTraversalOverlay, { candidateColor, rayColor } from './RayTraversalOverlay'
+import RayTraversalOverlay, { candidateColor, rayColor } from './RayInspection/RayTraversalOverlay'
 
 export default class ISOViewer
 {
