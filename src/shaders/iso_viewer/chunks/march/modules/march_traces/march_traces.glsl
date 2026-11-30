@@ -15,5 +15,3 @@ trace.spacing = ray.spacing / float(TRACE_STEPS_PER_CELL);
 #else
 #include "./march_traces_in_traces"
 #endif
-
-#include "./end_trace"

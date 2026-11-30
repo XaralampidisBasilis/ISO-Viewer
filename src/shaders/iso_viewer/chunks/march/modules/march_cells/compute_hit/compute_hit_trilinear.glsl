@@ -24,17 +24,4 @@ hit.position = camera.position + ray.direction * hit.distance;
 hit.value = sample_value_trilinear(hit.position);
 hit.residue = hit.value - u_volume.isovalue;
 
-// Compute gradients and hessian
-hit.gradient = compute_gradient(hit.position, hit.hessian);
-
-// Fix the orientation
-hit.gradient *= hit.orientation; 
-hit.hessian *= hit.orientation;
-
-// Compute normal
-hit.normal = normalize(hit.gradient);
-
-// Compute principal curvatures
-hit.curvatures = compute_curvatures(hit.gradient, hit.hessian);
-
 

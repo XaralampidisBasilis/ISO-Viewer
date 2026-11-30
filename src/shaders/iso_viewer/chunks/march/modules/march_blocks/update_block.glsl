@@ -1,4 +1,4 @@
-
+// The update advances block.coords. Fine traversal and capture need the block just classified.
 block.current_coords = block.coords;
 
 #if SKIPPING_METHOD == 0

@@ -9,5 +9,3 @@ for (int i = 0; i < MAX_CELLS && max_cells != 0; i++)
 
     if (cell.intersected || cell.terminated) break;
 }
-
-#include "./end_cell"

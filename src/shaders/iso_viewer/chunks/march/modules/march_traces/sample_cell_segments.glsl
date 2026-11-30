@@ -1,3 +1,5 @@
+// Walk cells from cell_entry up to trace_end in grid-space ray distance.
+// The caller owns the trace budget and seed so they carry across candidate blocks.
 vec3 cell_far_distances = cellCoordsToFarDistances(cell_coords);
 vec3 cell_step_distances = abs(ray.inv_direction);
 
@@ -9,6 +11,7 @@ for (int j = 0; j < MAX_CELLS && max_traces != 0; j++)
 {
     ivec3 exit_step;
     float cell_exit = intersectCellFarDistances(cell_coords, cell_far_distances, exit_step);
+    // Clip the sampling interval at the caller's limit. The DDA still advances on cell faces.
     float cell_end = min(cell_exit, trace_end);
     if (cell_end > cell_entry)
     {
@@ -19,7 +22,7 @@ for (int j = 0; j < MAX_CELLS && max_traces != 0; j++)
         stats.num_cells += 1;
         #endif
 
-        // Keep the shared endpoint of touching cells and reseed after a skip.
+        // A shared endpoint already has a residual. A gap starts a fresh sign bracket.
         if (!trace_seeded || trace.distance != cell_entry)
         {
             trace.distance = cell_entry;
@@ -31,9 +34,10 @@ for (int j = 0; j < MAX_CELLS && max_traces != 0; j++)
         float step_distance = (cell_end - cell_entry) / float(TRACE_STEPS_PER_CELL);
         for (int i = 1; i <= TRACE_STEPS_PER_CELL && max_traces != 0; i++)
         {
+            // Use the exact exit distance so the next cell can reuse this sample.
             float sample_distance = i == TRACE_STEPS_PER_CELL ? cell_end :
                 min(cell_entry + float(i) * step_distance, cell_end);
-            // Short segments can have fewer than five distinct float distances.
+            // Rounded duplicates give a zero-width bracket and consume no trace budget.
             if (sample_distance <= trace.distance) continue;
 
             --max_traces;

@@ -2,10 +2,11 @@
 // Store previous distance
 trace.prev_distance = trace.distance;
 
-// Land on the block or ray exit when the next step would cross it.
 #if SKIPPING_ENABLED == 1
+// Anchor to the candidate entry and land on the block or ray exit.
 trace.distance = min(block.entry_distance + float(i + 1) * trace.spacing, trace_end);
 #else
+// Preserve the phase of the initial sample. The shared hit check enforces the ray interval.
 trace.distance += trace.spacing;
 trace.terminated = trace.distance > ray.end_distance;
 #endif

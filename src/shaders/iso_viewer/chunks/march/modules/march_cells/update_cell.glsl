@@ -15,6 +15,7 @@ cell.span_distance = cell.exit_distance - cell.entry_distance;
 captureCandidateCell(cell.coords, cell.entry_distance, cell.exit_distance);
 #endif
 
+// Advance the cursor for the next iteration. The solver still uses the interval above.
 cell.coords += cell.exit_normal * ray.signs;
 cell_far_distances = advanceCellFarDistances(cell_far_distances, cell_step_distances, cell.exit_distance, cell.exit_normal);
 cell.terminated = cell.exit_distance > ray.end_distance;

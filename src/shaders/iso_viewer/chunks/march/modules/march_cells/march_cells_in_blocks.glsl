@@ -37,5 +37,3 @@ for (int k = 0; k < MAX_GROUPS && max_blocks != 0; k++)
     if (cell.intersected || cell.terminated) break;
     if (max_cells == 0 && cell.exit_distance < block_end) break;
 }
-
-#include "./end_cell"
