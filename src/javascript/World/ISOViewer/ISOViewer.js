@@ -44,7 +44,11 @@ export default class ISOViewer
         const { dimensions, spacing, size } = computes.volumeMap
         const blocked = computes.occupancyMap.dimensions
         const uniforms = material.uniforms
+        const cellAlignedTraces = configs.marchingMethod === 'uniformStepping' && configs.traceSpacing === 'perCell'
+        const traceStepsPerCell = 5
         const maxCells = dimensions.x + dimensions.y + dimensions.z
+        // The half-voxel grid can contribute one segment more than the number of crossed faces.
+        const maxCellSegments = maxCells + Number(cellAlignedTraces)
         const maxBlocks = blocked.x + blocked.y + blocked.z
         const cellsPerBlock = configs.blockSize * 3
         const maxGroups = Math.ceil(maxCells / cellsPerBlock)
@@ -108,6 +112,8 @@ export default class ISOViewer
             INTERPOLATION_METHOD: Configs.InterpolationMethods.indexOf(configs.interpolationMethod),
             GRADIENTS_METHOD: Configs.GradientsMethods.indexOf(configs.gradientsMethod),
             MARCHING_METHOD: Configs.MarchingMethods.indexOf(configs.marchingMethod),
+            TRACE_SPACING: Number(cellAlignedTraces),
+            TRACE_STEPS_PER_CELL: traceStepsPerCell,
             INTERSECTION_TEST: Configs.IntersectionTests.indexOf(configs.intersectionTest),
             SKIPPING_STRATEGY: Configs.SkippingStrategies.indexOf(configs.skippingStrategy),
             SKIPPING_METHOD: Configs.SkippingMethods.indexOf(configs.skippingMethod),
@@ -121,12 +127,13 @@ export default class ISOViewer
             DEBUG_ENABLED: Number(debugEnabled),
             DISCARDING_ENABLED: Number(!debugEnabled || surfaceDiagnostic),
             VARIATION_METHOD: configs.effectiveRootSolver,
-            MAX_CELLS: maxCells,
+            MAX_CELLS: maxCellSegments,
             MAX_CELLS_IN_BLOCK: cellsPerBlock,
-            MAX_TRACES: maxCells * 5,
-            MAX_TRACES_IN_BLOCK: cellsPerBlock * 5,
+            MAX_TRACES: maxCellSegments * traceStepsPerCell,
+            MAX_TRACES_IN_BLOCK: cellsPerBlock * traceStepsPerCell,
             MAX_BLOCKS: maxBlocks,
-            MAX_GROUPS: maxGroups,
+            // Each candidate block can end a group, even when that group visited only one block.
+            MAX_GROUPS: cellAlignedTraces ? maxBlocks : maxGroups,
             MAX_BLOCKS_IN_GROUP: debug.max_blocks,
         }
         const budgets = uniforms.u_propagation.value

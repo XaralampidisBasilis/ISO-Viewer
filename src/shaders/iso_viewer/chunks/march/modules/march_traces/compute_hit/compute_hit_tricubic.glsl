@@ -8,6 +8,16 @@ for (int i = 0; i < 10; ++i)
 {
     // Neubauer update
     hit.derivative = diff(residues) / diff(distances);
+    #if TRACE_SPACING == 1
+    // An exact face sample can be a bracket endpoint. Keep the nonzero span for orientation.
+    if (residues.x == 0.0 || residues.y == 0.0)
+    {
+        hit.distance = residues.x == 0.0 ? distances.x : distances.y;
+        hit.position = camera.position + ray.direction * hit.distance;
+        hit.residue = 0.0;
+        break;
+    }
+    #endif
     hit.distance = distances.x - residues.x / hit.derivative;
     hit.position = camera.position + ray.direction * hit.distance; 
 

@@ -58,7 +58,7 @@ export function decodeRayCapture({ data, width }, settings, spacing)
     Object.assign(ray, traversalSpans(ray))
     ray.uniqueBlocks = distinctRegions(ray.candidateBlocks)
     ray.uniqueCells = distinctRegions(ray.testedCells)
-    if (ray.hitState === 1 && ray.skippingEnabled && !ray.uniformStepping)
+    if (ray.hitState === 1 && ray.skippingEnabled && ray.usesCells)
     {
         const hit = ray.hit.toArray()
         const containsHit = ({ minimum, maximum }) => hit.every((value, axis) =>
@@ -82,7 +82,7 @@ function distinctRegions(regions)
     return [...new Map(regions.map(region => [region.coords.join(','), region])).values()]
 }
 
-// Partition the ray into disjoint spans. Fine DDA tests take precedence over
+// Partition the ray into disjoint spans. Fine cell tests take precedence over
 // coarse regions, including the terminal march through an empty region.
 function traversalSpans(ray)
 {

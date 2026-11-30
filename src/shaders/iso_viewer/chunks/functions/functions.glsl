@@ -7,14 +7,14 @@
 #include "./positionToBlockCoords"
 #include "./snapTraceDistance"
 
-#if SKIPPING_ENABLED == 1
+#if SKIPPING_ENABLED == 1 || TRACE_SPACING == 1
 #include "./block_dda"
 #endif
 
-#if SKIPPING_ENABLED == 1 && MARCHING_METHOD == 0
+#if SKIPPING_ENABLED == 1 && (MARCHING_METHOD == 0 || TRACE_SPACING == 1)
 #include "./startCellCoordsInBlock"
 #endif
 
-#if MARCHING_METHOD == 0
+#if MARCHING_METHOD == 0 || TRACE_SPACING == 1
 #include "./cell_dda"
 #endif

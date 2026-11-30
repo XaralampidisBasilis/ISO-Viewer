@@ -240,7 +240,7 @@ export default class RayTraversalOverlay
             computes.distanceMap?.texture.uuid,
             computes.distanceMap?.texture.version,
             configs.isosurfaceValue,
-            ...['MARCHING_METHOD', 'INTERPOLATION_METHOD', 'INTERSECTION_TEST', 'SKIPPING_STRATEGY',
+            ...['MARCHING_METHOD', 'TRACE_SPACING', 'TRACE_STEPS_PER_CELL', 'INTERPOLATION_METHOD', 'INTERSECTION_TEST', 'SKIPPING_STRATEGY',
                 'SKIPPING_METHOD', 'SKIPPING_ENABLED', 'BBOX_ENABLED', 'BERNSTEIN_ENABLED',
                 'VARIATION_METHOD', 'MAX_CELLS', 'MAX_BLOCKS', 'MAX_CELLS_IN_BLOCK', 'MAX_TRACES',
                 'MAX_TRACES_IN_BLOCK', 'MAX_GROUPS', 'MAX_BLOCKS_IN_GROUP'].map(name => defines[name]),
@@ -256,16 +256,17 @@ export default class RayTraversalOverlay
 
     preferenceKey(layer)
     {
-        return layer === 'candidateBlocks' && this.viewer.material.defines.MARCHING_METHOD === 1
+        const { MARCHING_METHOD, TRACE_SPACING } = this.viewer.material.defines
+        return layer === 'candidateBlocks' && MARCHING_METHOD === 1 && TRACE_SPACING === 0
             ? 'uniformCandidateBlocks' : layer
     }
 
     layerAvailable(layer)
     {
-        const { MARCHING_METHOD, SKIPPING_ENABLED } = this.viewer.material.defines
+        const { MARCHING_METHOD, TRACE_SPACING, SKIPPING_ENABLED } = this.viewer.material.defines
         const outline = fillOutlines[layer] ?? layer
         if (['candidateBlocks', 'skipRegions', 'blockCrossings'].includes(outline)) return SKIPPING_ENABLED === 1
-        if (outline === 'testedCells' || layer === 'cellCrossings') return MARCHING_METHOD === 0
+        if (outline === 'testedCells' || layer === 'cellCrossings') return MARCHING_METHOD === 0 || TRACE_SPACING === 1
         if (layer === 'traceSamples') return MARCHING_METHOD === 1
         return true
     }
@@ -514,8 +515,11 @@ export default class RayTraversalOverlay
         this.clear()
         const { defines, uniforms } = this.captureMaterial
         const { spacing } = this.experience.computes.volumeMap
+        const cellAlignedTraces = defines.TRACE_SPACING === 1
         const settings = {
             uniformStepping: defines.MARCHING_METHOD === 1,
+            cellAlignedTraces,
+            usesCells: defines.MARCHING_METHOD === 0 || cellAlignedTraces,
             skippingEnabled: defines.SKIPPING_ENABLED === 1,
             clippingEnabled: defines.BBOX_ENABLED === 1,
             skipMethod: this.elements.settings.querySelector('[data-config="skippingMethod"]').options[defines.SKIPPING_METHOD].text,
@@ -529,6 +533,7 @@ export default class RayTraversalOverlay
         const description = [
             'Full traversal',
             ray.uniformStepping ? 'Uniform stepping' : 'DDA',
+            ...(ray.uniformStepping ? [ray.cellAlignedTraces ? 'Equal steps per cell' : 'Fixed spacing'] : []),
             ray.interpolation,
             `Isovalue ${ray.isovalue.toFixed(3)}`,
             ray.skippingEnabled ? `${ray.skipMethod}, ${ray.blockSize} cells per side` : 'Skipping off',
@@ -628,7 +633,7 @@ export default class RayTraversalOverlay
         const shading = [
             kinds.has('skipped') ? ' Blue shading marks skipped intervals.' : '',
             kinds.has('candidate') ? ' Amber shading marks candidate intervals.' : '',
-            kinds.has('tested') ? ' Pink shading marks DDA-tested intervals.' : '',
+            kinds.has('tested') ? ' Pink shading marks tested cell intervals.' : '',
         ].join('')
         const hit = ray.hitState === 1
             ? ` A rose point with a white ring marks the first hit at ${ray.hitDistance.toFixed(2)} mm with value ${this.profile.hitValue.toFixed(6)}.`
@@ -690,10 +695,8 @@ export default class RayTraversalOverlay
         this.addCrossings('skipCrossings', crossings(ray.skipRegions.flatMap(({ entry, exit }) => [entry, exit])))
 
         if (ray.uniformStepping)
-        {
             this.addCrossings('traceSamples', ray.traceSamples.map(({ position }) => this.local(position)), testedColor)
-        }
-        else
+        if (ray.usesCells)
         {
             const points = crossings(ray.testedCells.map(({ exit }) => exit))
             this.addCrossings('cellCrossings', points)
@@ -716,7 +719,7 @@ export default class RayTraversalOverlay
         for (const id of ['ray-skipped-regions', 'ray-occupied-blocks', 'ray-blocks', 'ray-occupancy-fetches', 'ray-distance-fetches'])
             this.elements[id].parentElement.hidden = !ray.skippingEnabled
         for (const id of ['ray-cells', 'ray-cell-visits'])
-            this.elements[id].parentElement.hidden = ray.uniformStepping
+            this.elements[id].parentElement.hidden = !ray.usesCells
         for (const id of ['ray-traces', 'ray-trace-steps'])
             this.elements[id].parentElement.hidden = !ray.uniformStepping
 

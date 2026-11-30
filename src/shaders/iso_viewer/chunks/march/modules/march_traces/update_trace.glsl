@@ -12,8 +12,3 @@ trace.terminated = trace.distance > ray.end_distance;
 
 // Compute position
 trace.position = camera.position + ray.direction * trace.distance; 
-
-// update stats
-#if DEBUG_ENABLED == 1
-stats.num_traces += 1;
-#endif

@@ -648,6 +648,7 @@ export default class GUI
         for (const button of this.spaceButtons)
             button.setAttribute('aria-pressed', String(button.dataset.space === configs.coordinateSpace))
         this.elements['bernstein-control'].querySelector('input').disabled = configs.marchingMethod !== 'digitalDifferentialAnalyzer'
+        this.elements['trace-spacing-control'].hidden = configs.marchingMethod !== 'uniformStepping'
         this.updateDebugControls()
         if (this.variantMethod !== configs.skippingMethod) this.populateVariants()
 

@@ -176,6 +176,12 @@
                                     <option value="uniformStepping">Uniform stepping</option>
                                 </select>
                             </label>
+                            <label class="select-setting" id="trace-spacing-control" hidden>Trace spacing
+                                <select data-config="traceSpacing">
+                                    <option value="fixed">Fixed spacing</option>
+                                    <option value="perCell">Equal steps per cell</option>
+                                </select>
+                            </label>
                             <label class="select-setting">Empty-space map
                                 <select data-config="skippingMethod">
                                     <option value="occupancy">Occupancy</option>
@@ -289,7 +295,7 @@
                 <div class="ray-capture-context">
                     <p id="ray-outcome" role="status"></p>
                     <p class="ray-results-note" id="ray-capture-settings"></p>
-                    <p class="ray-results-note" id="ray-hit-cell-note" hidden>DDA tested the hit cell beyond the recorded candidate blocks.</p>
+                    <p class="ray-results-note" id="ray-hit-cell-note" hidden>The hit lies in a tested cell beyond the recorded candidate blocks.</p>
                 </div>
                 <div id="profile-panel" hidden>
                     <canvas id="ray-profile" width="480" height="260" role="img"></canvas>

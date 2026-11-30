@@ -11,6 +11,7 @@ capturePoint(CAPTURE_TRACE_SAMPLE, trace.position, trace.distance);
 #endif
 
 #if DEBUG_ENABLED == 1
+stats.num_traces += 1;
 stats.num_intersection_tests += 1;
 #endif
 

@@ -8,7 +8,7 @@ export function propagationBudgetActive(key, configs)
 
 export function propagationMaximums(defines)
 {
-    if (!defines.SKIPPING_ENABLED)
+    if (!defines.SKIPPING_ENABLED || defines.TRACE_SPACING === 1)
         return { blocks: defines.MAX_BLOCKS, cells: defines.MAX_CELLS, traces: defines.MAX_TRACES }
 
     const grouped = defines.SKIPPING_STRATEGY === 1

@@ -23,6 +23,12 @@ for (int k = 0; k < MAX_GROUPS && max_blocks != 0; k++)
     float trace_end = min(block.exit_distance, ray.end_distance);
     if (trace_end <= block.entry_distance) continue;
 
+    #if TRACE_SPACING == 1
+    float cell_entry = block.entry_distance;
+    ivec3 cell_coords = startCellCoordsInBlock(block.current_coords, block.entry_position, cell_entry);
+    #include "./sample_cell_segments"
+
+    #else
     #include "./start_trace"
 
     // One extra iteration allows for rounding at the last full step.
@@ -34,10 +40,9 @@ for (int k = 0; k < MAX_GROUPS && max_blocks != 0; k++)
 
         if (trace.intersected || trace.distance >= trace_end) break;
     }
+    #endif
 
     trace.terminated = trace.distance >= ray.end_distance;
     if (trace.intersected || trace.terminated) break;
     if (max_traces == 0 && trace.distance < trace_end) break;
 }
-
-#include "./end_trace"

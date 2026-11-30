@@ -166,7 +166,9 @@ export function debugViewUnavailableReason(view, configs)
 
     const dda = configs.marchingMethod === 'digitalDifferentialAnalyzer'
     const trilinear = configs.interpolationMethod === 'trilinear'
-    if ((view >= 200 && view < 300) || view === 901)
+    if (view === 901)
+        return dda || configs.traceSpacing === 'perCell' ? '' : 'Select Discrete differential analyzer or Equal steps per cell in Rendering.'
+    if (view >= 200 && view < 300)
         return dda ? '' : 'Select Discrete differential analyzer in Rendering.'
     if ((view >= 300 && view < 400) || view === 902)
         return dda ? 'Select uniform stepping in Render.' : ''

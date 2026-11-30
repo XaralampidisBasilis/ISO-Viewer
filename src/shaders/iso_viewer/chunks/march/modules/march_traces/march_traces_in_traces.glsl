@@ -9,5 +9,3 @@ for (int i = 0; i < MAX_TRACES && max_traces != 0; i++)
 
     if (trace.intersected || trace.terminated) break;
 }
-
-#include "./end_trace"

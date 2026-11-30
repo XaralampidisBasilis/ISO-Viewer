@@ -18,7 +18,7 @@ void captureEvent(vec3 minimum, vec3 maximum, float entry, float exit, float kin
     capture_count++;
 }
 
-#if MARCHING_METHOD == 0
+#if MARCHING_METHOD == 0 || TRACE_SPACING == 1
 void captureCandidateCell(ivec3 coords, float entry, float exit)
 {
     vec3 lo = clamp(vec3(coords) - 0.5, vec3(0.0), vec3(u_volume.dimensions));
