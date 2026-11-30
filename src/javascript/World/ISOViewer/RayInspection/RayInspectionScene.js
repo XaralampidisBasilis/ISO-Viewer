@@ -3,12 +3,14 @@ import { LineMaterial } from 'three/addons/lines/LineMaterial.js'
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js'
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js'
 import { appendBox, boxCrossingDistances } from './RayInspectionGeometry'
-import { bernsteinRejectedColor, candidateColor, crossingColor, hitColor, hitRingColor, pathColor, rayColor, skipColor, skipStartColor, spanColors, testedColor } from './RayInspectionColors'
+import { candidateColor, crossingColor, hitColor, hitRingColor, pathColor, rayColor, skipColor, skipStartColor, spanColors, testedColor } from './RayInspectionColors'
 
 const spanRGB = Object.fromEntries(Object.entries(spanColors).map(([kind, color]) =>
     [kind, new THREE.Color(color).toArray()]))
 const skipBlockRGB = new THREE.Color(skipStartColor).toArray()
 const boundaryTolerance = 1e-5
+const wireframeWidth = 1.5
+const candidateWireframeWidth = 1.75
 
 function useScreenSpaceDashes(material)
 {
@@ -74,10 +76,10 @@ export default class RayInspectionScene
             return positions
         }
 
-        this.addBoxFill('skipRegionFill', ray.skipRegions, skipColor, 0.06)
-        this.addBoxFill('candidateBlockFill', ray.uniqueBlocks, candidateColor, 0.06)
-        this.addBoxFill('testedCellFill', ray.uniqueCells, testedColor, 0.08)
-        this.addLines('skipRegions', boxPositions(ray.skipRegions), skipColor, 1.25, 10, 0.8)
+        this.addBoxFill('skipRegionFill', ray.skipRegions, skipColor, 0.08)
+        this.addBoxFill('candidateBlockFill', ray.uniqueBlocks, candidateColor, 0.05)
+        this.addBoxFill('testedCellFill', ray.uniqueCells, testedColor, 0.07)
+        this.addLines('skipRegions', boxPositions(ray.skipRegions), skipColor, 2, 10, 0.8)
 
         // Keep single-block skips separate so visibility can suppress a duplicate outline.
         const skipStartBlocks = [], coincidentSkipBlocks = []
@@ -89,24 +91,12 @@ export default class RayInspectionScene
             const blocks = coincident ? coincidentSkipBlocks : skipStartBlocks
             blocks.push({ minimum: startMinimum, maximum: startMaximum })
         }
-        this.addBoxFill('skipStartBlockFill', skipStartBlocks, skipStartColor, 0.08)
-        this.addLines('skipStartBlocks', boxPositions(skipStartBlocks), skipStartColor, 1.25, 10.25, 0.9)
-        this.addBoxFill('coincidentSkipBlockFill', coincidentSkipBlocks, skipStartColor, 0.08)
-        this.addLines('coincidentSkipBlocks', boxPositions(coincidentSkipBlocks), skipStartColor, 1.25, 10.25, 0.9)
-        this.addLines('candidateBlocks', boxPositions(ray.uniqueBlocks), candidateColor, 1.5, 10, 0.8)
-        this.addLines('testedCells', boxPositions(ray.uniqueCells, new Set()), testedColor, 1.25, 10.5)
-
-        if (ray.bernsteinEnabled)
-        {
-            const rootTested = ray.uniqueCells.filter(cell => !cell.bernsteinRejected)
-            const rejected = ray.uniqueCells.filter(cell => cell.bernsteinRejected)
-            // Pink owns the edges shared by accepted and rejected neighboring cells.
-            const cellEdges = new Set()
-            this.addLines('rootTestedCells', boxPositions(rootTested, cellEdges), testedColor, 1.25, 10.5)
-            this.addLines('bernsteinRejectedCells', boxPositions(rejected, cellEdges), bernsteinRejectedColor, 1.25, 10.5)
-            this.addBoxFill('rootTestedFill', rootTested, testedColor, 0.08)
-            this.addBoxFill('bernsteinRejectedFill', rejected, bernsteinRejectedColor, 0.06)
-        }
+        this.addBoxFill('skipStartBlockFill', skipStartBlocks, skipStartColor, 0.05)
+        this.addLines('skipStartBlocks', boxPositions(skipStartBlocks), skipStartColor, wireframeWidth, 10.25, 0.9)
+        this.addBoxFill('coincidentSkipBlockFill', coincidentSkipBlocks, skipStartColor, 0.05)
+        this.addLines('coincidentSkipBlocks', boxPositions(coincidentSkipBlocks), skipStartColor, wireframeWidth, 10.25, 0.9)
+        this.addLines('candidateBlocks', boxPositions(ray.uniqueBlocks), candidateColor, candidateWireframeWidth, 10, 0.8)
+        this.addLines('testedCells', boxPositions(ray.uniqueCells, new Set()), testedColor, wireframeWidth, 10.5)
 
         return [...skipStartBlocks, ...coincidentSkipBlocks]
     }

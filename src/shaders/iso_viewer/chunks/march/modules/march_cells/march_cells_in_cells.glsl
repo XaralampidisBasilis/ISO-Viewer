@@ -3,9 +3,9 @@
 
 #include "./start_cell"
 
-for (int i = 0; i < MAX_CELLS && max_cells != 0; i++)
+for (int i = 0; i < MAX_CELLS PROPAGATION_CONDITION(max_cells); i++)
 {
-    --max_cells;
+    PROPAGATION_ONLY(--max_cells;)
     #include "./update_cell"
     #include "./intersected_cell"
 

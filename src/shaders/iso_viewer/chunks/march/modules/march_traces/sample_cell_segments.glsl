@@ -1,12 +1,12 @@
 // Walk cells from cell_entry up to trace_end in grid-space ray distance.
-// The caller owns the trace budget and seed so they carry across candidate blocks.
+// The caller owns both budgets and the trace seed so they carry across candidate blocks.
 vec3 cell_far_distances = cellCoordsToFarDistances(cell_coords);
 vec3 cell_step_distances = abs(ray.inv_direction);
 
 #if SKIPPING_ENABLED == 1
-for (int j = 0; j < MAX_CELLS_IN_BLOCK && max_traces != 0; j++)
+for (int j = 0; j < MAX_CELLS_IN_BLOCK PROPAGATION_CONDITION(max_cells) PROPAGATION_CONDITION(max_traces); j++)
 #else
-for (int j = 0; j < MAX_CELLS && max_traces != 0; j++)
+for (int j = 0; j < MAX_CELLS PROPAGATION_CONDITION(max_cells) PROPAGATION_CONDITION(max_traces); j++)
 #endif
 {
     ivec3 exit_step;
@@ -15,8 +15,9 @@ for (int j = 0; j < MAX_CELLS && max_traces != 0; j++)
     float cell_end = min(cell_exit, trace_end);
     if (cell_end > cell_entry)
     {
+        PROPAGATION_ONLY(--max_cells;)
         #if RAY_CAPTURE == 1
-        captureCandidateCell(cell_coords, cell_entry, cell_end, false);
+        captureCandidateCell(cell_coords, cell_entry, cell_end);
         #endif
         #if DEBUG_ENABLED == 1
         stats.num_cells += 1;
@@ -32,7 +33,7 @@ for (int j = 0; j < MAX_CELLS && max_traces != 0; j++)
         }
 
         float step_distance = (cell_end - cell_entry) / float(TRACE_STEPS_PER_CELL);
-        for (int i = 1; i <= TRACE_STEPS_PER_CELL && max_traces != 0; i++)
+        for (int i = 1; i <= TRACE_STEPS_PER_CELL PROPAGATION_CONDITION(max_traces); i++)
         {
             // Use the exact exit distance so the next cell can reuse this sample.
             float sample_distance = i == TRACE_STEPS_PER_CELL ? cell_end :
@@ -40,7 +41,7 @@ for (int j = 0; j < MAX_CELLS && max_traces != 0; j++)
             // Rounded duplicates give a zero-width bracket and consume no trace budget.
             if (sample_distance <= trace.distance) continue;
 
-            --max_traces;
+            PROPAGATION_ONLY(--max_traces;)
             trace.prev_distance = trace.distance;
             trace.distance = sample_distance;
             trace.position = camera.position + ray.direction * trace.distance;

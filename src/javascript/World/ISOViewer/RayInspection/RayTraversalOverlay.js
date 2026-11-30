@@ -7,8 +7,7 @@ import { decodeRayCapture } from './RayInspectionCapture'
 export { candidateColor, rayColor, skipColor } from './RayInspectionColors'
 
 const chooseRay = 'Select ray, then click the scan. Orbit to inspect the path from the side.'
-const controlsWithoutGeometry = ['profile', 'shading', 'summary', 'bernsteinOutcomes']
-const optionalLayers = ['skipStartBlocks', 'bernsteinOutcomes']
+const controlsWithoutGeometry = ['profile', 'shading', 'summary']
 const captureDefines = [
     'MARCHING_METHOD', 'TRACE_SPACING', 'TRACE_STEPS_PER_CELL', 'INTERPOLATION_METHOD', 'INTERSECTION_TEST',
     'SKIPPING_STRATEGY', 'SKIPPING_METHOD', 'SKIPPING_ENABLED', 'BBOX_ENABLED', 'BERNSTEIN_ENABLED',
@@ -45,14 +44,13 @@ export default class RayTraversalOverlay
         const viewportLayers = []
         for (const { dataset: { rayLayer } } of this.layerControls)
         {
-            this.preferences[rayLayer] = !optionalLayers.includes(rayLayer)
+            this.preferences[rayLayer] = rayLayer !== 'skipStartBlocks'
             if (!controlsWithoutGeometry.includes(rayLayer)) viewportLayers.push(rayLayer)
         }
 
         this.scene = new RayInspectionScene(viewer.mesh, [
             ...viewportLayers, 'clippingBounds', 'skipCrossings', 'skipBlockCrossings',
-            'coincidentSkipBlocks', 'coincidentSkipBlockFill', 'rootTestedCells', 'rootTestedFill',
-            'bernsteinRejectedCells', 'bernsteinRejectedFill', 'hitLabel', 'labels',
+            'coincidentSkipBlocks', 'coincidentSkipBlockFill', 'hitLabel', 'labels',
         ])
 
         this.bindControls()
@@ -211,13 +209,12 @@ export default class RayTraversalOverlay
 
     layerAvailable(layer)
     {
-        const { MARCHING_METHOD, TRACE_SPACING, SKIPPING_ENABLED, SKIPPING_METHOD, BERNSTEIN_ENABLED } = this.viewer.material.defines
+        const { MARCHING_METHOD, TRACE_SPACING, SKIPPING_ENABLED, SKIPPING_METHOD } = this.viewer.material.defines
         const outline = fillOutlines[layer] ?? layer
         if (outline === 'skipRegions') return SKIPPING_ENABLED === 1 && SKIPPING_METHOD !== 0
         if (['candidateBlocks', 'skipStartBlocks', 'blockCrossings'].includes(outline)) return SKIPPING_ENABLED === 1
         if (outline === 'testedCells' || layer === 'cellCrossings') return MARCHING_METHOD === 0 || TRACE_SPACING === 1
         if (layer === 'traceSamples') return MARCHING_METHOD === 1
-        if (layer === 'bernsteinOutcomes') return MARCHING_METHOD === 0 && BERNSTEIN_ENABLED === 1
         return true
     }
 
@@ -236,7 +233,7 @@ export default class RayTraversalOverlay
             let enabled = available
             if (outline) enabled &&= this.preferences[this.preferenceKey(outline)]
             else if (layer === 'blockCrossings') enabled &&= candidateBlocks || skipRegions || skipBlocks
-            else if (layer === 'cellCrossings' || layer === 'bernsteinOutcomes') enabled &&= this.preferences.testedCells
+            else if (layer === 'cellCrossings') enabled &&= this.preferences.testedCells
 
             input.checked = available && this.preferences[this.preferenceKey(layer)]
             input.disabled = !enabled
@@ -248,19 +245,11 @@ export default class RayTraversalOverlay
         layers.skipCrossings.visible = blockCrossings && skipRegions
         layers.skipBlockCrossings.visible = blockCrossings && skipBlocks
 
-        // Prefer the mint appearance where a skipped region and its block coincide.
+        // Prefer the region appearance where a skipped region and its block coincide.
         layers.coincidentSkipBlocks.visible = skipBlocks && !skipRegions
         layers.coincidentSkipBlockFill.visible =
             skipBlocks && this.preferences.skipStartBlockFill && !layers.skipRegionFill.visible
 
-        // Each cell uses either the ordinary pink geometry or its captured outcome layer.
-        const showOutcomes = this.layerAvailable('bernsteinOutcomes') && this.preferences.bernsteinOutcomes
-        const showTestedCells = layers.testedCells.visible
-        const showTestedFill = layers.testedCellFill.visible
-        layers.testedCells.visible = showTestedCells && !showOutcomes
-        layers.testedCellFill.visible = showTestedFill && !showOutcomes
-        layers.rootTestedCells.visible = layers.bernsteinRejectedCells.visible = showTestedCells && showOutcomes
-        layers.rootTestedFill.visible = layers.bernsteinRejectedFill.visible = showTestedFill && showOutcomes
         layers.labels.visible = this.preferences.bounds
         layers.hitLabel.visible = this.preferences.hit
         layers.clippingBounds.visible = this.preferences.bounds && (configs.boundingBoxEnabled || configs.boundingBoxVisible)
@@ -305,7 +294,6 @@ export default class RayTraversalOverlay
             usesCells: defines.MARCHING_METHOD === 0 || cellAlignedTraces,
             skippingEnabled: defines.SKIPPING_ENABLED === 1,
             occupancySkipping: defines.SKIPPING_METHOD === 0,
-            bernsteinEnabled: defines.MARCHING_METHOD === 0 && defines.BERNSTEIN_ENABLED === 1,
             clippingEnabled: defines.BBOX_ENABLED === 1,
             skipMethod: this.elements.settings.querySelector('[data-config="skippingMethod"]').options[defines.SKIPPING_METHOD].text,
             interpolation: this.elements.settings.querySelector('[data-config="interpolationMethod"]').options[defines.INTERPOLATION_METHOD].text,

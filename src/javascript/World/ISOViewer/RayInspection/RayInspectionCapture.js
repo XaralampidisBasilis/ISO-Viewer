@@ -7,8 +7,7 @@ export const captureRows = 4
 export const rgbaChannels = 4
 
 // Keep these values aligned with capture_ray.glsl.
-const bernsteinRejectedCellKind = 6
-const intervalKinds = { 1: 'skipRegions', 3: 'candidateBlocks', 4: 'testedCells', [bernsteinRejectedCellKind]: 'testedCells' }
+const intervalKinds = { 1: 'skipRegions', 3: 'candidateBlocks', 4: 'testedCells' }
 const traceSampleKind = 5
 const boundsTolerance = 1e-4
 
@@ -63,7 +62,6 @@ export function decodeRayCapture({ data, width }, settings, spacing)
             maximum: vector(column, 1).toArray(),
             coords: vector(column, 2).toArray(),
             entry, exit: Math.min(exit, end),
-            bernsteinRejected: kind === bernsteinRejectedCellKind,
         })
     }
 

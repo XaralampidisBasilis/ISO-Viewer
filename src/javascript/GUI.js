@@ -51,7 +51,7 @@ export default class GUI
     setupPropagation()
     {
         const { configs } = this.experience
-        const container = this.elements['propagation-budgets']
+        const container = this.elements['debug-propagation-budgets']
         this.propagationFields = Object.entries(propagationBudgets).map(([key, name]) =>
         {
             const row = document.createElement('div')
@@ -60,7 +60,7 @@ export default class GUI
             const input = document.createElement('input')
             row.className = 'propagation-budget'
             label.textContent = name
-            slider.id = `propagation-${key}`
+            slider.id = `debug-propagation-${key}`
             label.htmlFor = slider.id
             slider.type = 'range'
             input.type = 'number'
@@ -100,24 +100,25 @@ export default class GUI
             })
             row.append(label, input, slider)
             container.append(row)
-            return { key, row, slider, input }
+            return { key, slider, input }
         })
     }
 
     syncPropagation()
     {
         const { configs, world } = this.experience
-        const { defines, uniforms } = world.viewer.material
+        const { defines } = world.viewer.material
         const maximums = propagationMaximums(defines)
+        this.elements['debug-propagation-budgets'].hidden = !configs.propagationEnabled
 
-        for (const { key, row, slider, input } of this.propagationFields)
+        for (const { key, slider, input } of this.propagationFields)
         {
             const maximum = maximums[key]
-            const budget = uniforms.u_propagation.value[key]
-            row.hidden = !propagationBudgetActive(key, configs)
+            const budget = Math.min(configs.propagationBudgets[key] ?? maximum, maximum)
+            slider.disabled = input.disabled = !propagationBudgetActive(key, configs)
             slider.max = input.max = String(maximum)
-            slider.value = String(budget < 0 ? maximum : budget)
-            if (budget < 0) slider.setAttribute('aria-valuetext', 'Automatic')
+            slider.value = String(budget)
+            if (budget === maximum) slider.setAttribute('aria-valuetext', 'Automatic')
             else slider.removeAttribute('aria-valuetext')
             if (document.activeElement !== input) input.value = slider.value
         }
@@ -129,44 +130,70 @@ export default class GUI
         const container = this.elements['variant-stages']
         const active = activeVariants(configs)
         this.variantMethod = configs.skippingMethod
-        this.variantStages = variantStages(this.variantMethod)
-        this.variantSelectors = {}
+        const stages = Object.entries(variantStages(this.variantMethod))
+        const showFused = stages.some(([, { choices }]) => Object.hasOwn(choices, 'unfusedPacked'))
+        this.elements['variant-fused'].hidden = !showFused
+        this.variantToggles = {}
         container.replaceChildren()
 
-        for (const [key, { label, choices }] of Object.entries(this.variantStages))
+        for (const [key, { label, choices }] of stages)
         {
-            const row = document.createElement('label')
-            const select = document.createElement('select')
-            row.className = 'select-setting'
-            row.append(label, select)
+            const row = document.createElement('tr')
+            const name = document.createElement('th')
+            name.scope = 'row'
+            name.textContent = label
+            row.append(name)
             container.append(row)
 
-            for (const [value, name] of Object.entries(choices)) select.add(new Option(name, value))
-            select.value = active[key]
-            this.variantSelectors[key] = select
-        }
+            const addToggle = (setting, checked) =>
+            {
+                const cell = row.insertCell()
+                const target = document.createElement('label')
+                const toggle = document.createElement('input')
+                toggle.type = 'checkbox'
+                toggle.checked = checked
+                toggle.setAttribute('aria-label', label + ' ' + setting)
+                target.append(toggle)
+                cell.append(target)
+                return toggle
+            }
 
+            const variant = active[key]
+            const packed = addToggle('Packed', variant === 'packed' || variant === 'unfusedPacked')
+            let fused
+            if (Object.hasOwn(choices, 'unfusedPacked'))
+                fused = addToggle('Fused', variant === 'packed' || variant === 'unpacked')
+            else if (showFused)
+                row.insertCell()
+
+            this.variantToggles[key] = { packed, fused }
+        }
     }
 
     async runVariants()
     {
         const { configs, computes } = this.experience
         const result = this.elements['variant-result']
-        const baseline = Object.fromEntries(Object.entries(this.variantSelectors).map(([key, select]) => [key, select.value]))
-        const previous = computes.preprocessingTimes?.elapsed
-
+        const plan = Object.fromEntries(Object.entries(this.variantToggles).map(([key, { packed, fused }]) =>
+        {
+            const variant = fused && !fused.checked
+                ? (packed.checked ? 'unfusedPacked' : 'unfusedUnpacked')
+                : (packed.checked ? 'packed' : 'unpacked')
+            return [key, variant]
+        }))
         this.variantTimingKey = computes.timingKey(configs.downscaleFactor)
         this.variantVolume = computes.volume
         result.textContent = 'Measuring a full rebuild…'
 
         try
         {
-            const [elapsed] = await this.experience.runVariantRebuilds([baseline])
+            const [{ elapsed, peakTextureBytes }] = await this.experience.runVariantRebuilds([plan])
             if (this.listeners.signal.aborted) return
 
             const format = time => `${Math.round(time).toLocaleString()} ms`
-            result.textContent = `Total · ${format(elapsed)}`
-            if (previous != null) result.textContent += `\nPrevious rebuild · ${format(previous)}`
+            const memory = peakTextureBytes == null ? 'Unavailable'
+                : `${(peakTextureBytes / 1024 ** 2).toLocaleString(undefined, { maximumFractionDigits: 1 })} MiB`
+            result.textContent = `Rebuild time · ${format(elapsed)}\nPeak memory · ${memory}`
         }
         catch (error)
         {

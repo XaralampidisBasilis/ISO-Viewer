@@ -4,7 +4,6 @@ const int CAPTURE_HEADER_COLUMNS = 2;
 const float CAPTURE_SKIP_REGION = 1.0;
 const float CAPTURE_CANDIDATE_BLOCK = 3.0;
 const float CAPTURE_CANDIDATE_CELL = 4.0;
-const float CAPTURE_BERNSTEIN_REJECTED_CELL = 6.0;
 
 int capture_count = 0;
 vec4 capture_min = vec4(0.0);
@@ -26,12 +25,11 @@ void captureEvent(vec3 minimum, vec3 maximum, float entry, float exit, float kin
 }
 
 #if MARCHING_METHOD == 0 || TRACE_SPACING == 1
-void captureCandidateCell(ivec3 coords, float entry, float exit, bool bernstein_rejected)
+void captureCandidateCell(ivec3 coords, float entry, float exit)
 {
     vec3 lo = clamp(vec3(coords) - 0.5, vec3(0.0), vec3(u_volume.dimensions));
     vec3 hi = clamp(vec3(coords) + 0.5, vec3(0.0), vec3(u_volume.dimensions));
-    float kind = bernstein_rejected ? CAPTURE_BERNSTEIN_REJECTED_CELL : CAPTURE_CANDIDATE_CELL;
-    captureEvent(lo, hi, entry, exit, kind, coords);
+    captureEvent(lo, hi, entry, exit, CAPTURE_CANDIDATE_CELL, coords);
 }
 #endif
 

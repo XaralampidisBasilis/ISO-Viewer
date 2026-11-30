@@ -27,14 +27,9 @@ if (sign_change(quintic.bernstein_coeffs))
     #endif
 }
 
-#if DEBUG_ENABLED == 1 || RAY_CAPTURE == 1
+#if DEBUG_ENABLED == 1
 else
 {
-    #if RAY_CAPTURE == 1
-    capture_bernstein_rejected = true;
-    #endif
-    #if DEBUG_ENABLED == 1
     stats.num_bernstein_rejections += 1;
-    #endif
 }
 #endif

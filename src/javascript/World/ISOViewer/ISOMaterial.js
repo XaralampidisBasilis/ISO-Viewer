@@ -51,7 +51,7 @@ export default function()
             modulate_curvature: 1.0,
         }),
 
-        u_propagation: new THREE.Uniform({ blocks: -1, cells: -1, traces: -1 }),
+        u_propagation: new THREE.Uniform({ groups: -1, blocks: -1, cells: -1, traces: -1 }),
 
         u_debug: new THREE.Uniform
         ({
@@ -89,6 +89,7 @@ export default function()
         DISCARDING_ENABLED: 1,
         SURFACE_VISIBLE   : 1,
         RAY_CAPTURE       : 0,
+        PROPAGATION_ENABLED: 0,
         VARIATION_ENABLED : 0,
         VARIATION_METHOD  : 1,
 

@@ -1,4 +1,4 @@
-import { hitColor, hitRingColor, skipStartColor, spanColors } from './RayInspectionColors'
+import { hitColor, hitRingColor, isovalueColor, skipStartColor, spanColors } from './RayInspectionColors'
 
 /** Match the MIP inspector's profile, marking ISO's first crossing rather than a maximum. */
 export function drawRayProfile(canvas, profile, ray, spans)
@@ -43,7 +43,7 @@ export function drawRayProfile(canvas, profile, ray, spans)
         shadeInterval(entry, exit, `${color}40`)
     }
 
-    context.strokeStyle = '#bc7185'
+    context.strokeStyle = isovalueColor
     context.lineWidth = 4
     context.beginPath()
     context.moveTo(left, y(isovalue))

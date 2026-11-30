@@ -10,7 +10,7 @@ import Resources from './Utils/Resources'
 import Computes from './Computes/Computes'
 import { variantStages } from './Computes/Variants'
 import sources, { intensityRange } from './sources'
-import { setTensorflow } from './tensorflow'
+import { measurePeakTextureMemory, setTensorflow } from './tensorflow'
 
 // Keep the rendered local grid within the tested high-detail CTA voxel budget.
 const localVoxelBudget = 410 * 410 * 236
@@ -274,7 +274,7 @@ export default class Experience
         }
     }
 
-    /** Rebuild the current scan for each variant selection and return the elapsed map-building times in milliseconds. */
+    /** Rebuild the current scan for each variant selection and report elapsed milliseconds and peak texture bytes. */
     async runVariantRebuilds(plans)
     {
         if (!this.ready || this.loading || this.applying || this.pending.size || this.contextLost)
@@ -293,7 +293,7 @@ export default class Experience
         const volume = computes.volume
         const controls = this.camera.controls
         const controlsEnabled = controls.enabled
-        const times = []
+        const measurements = []
         let applied = configs.preprocessingVariants
 
         // Pause viewer drawing and camera input while the compute context is being timed.
@@ -309,19 +309,20 @@ export default class Experience
             {
                 configs.preprocessingVariants = { ...applied, ...plan }
                 const prefix = plans.length === 2 ? (index === 0 ? 'Run A · ' : 'Run B · ') : ''
-                const elapsed = await computes.rebuild(volume, downscaleFactor, this.intensityRange,
-                    label => gui.setProgress(false, prefix + label), signal)
+                const measurement = await measurePeakTextureMemory(() =>
+                    computes.rebuild(volume, downscaleFactor, this.intensityRange,
+                        label => gui.setProgress(false, prefix + label), signal))
 
                 signal.throwIfAborted()
                 if (this.contextLost) throw new Error('The browser lost the graphics context.')
 
                 applied = configs.preprocessingVariants
-                times.push(elapsed)
+                measurements.push(measurement)
                 this.world.change()
                 this.invalidate()
             }
 
-            return times
+            return measurements
         }
         finally
         {

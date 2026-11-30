@@ -1,6 +1,9 @@
 // Seed the block cursor at the active ray entry. Grid-plane tests choose the
 // first block even when the reconstructed position rounds across a face.
-int max_blocks = u_propagation.blocks;
+PROPAGATION_ONLY(int max_blocks = u_propagation.blocks;)
+#if SKIPPING_STRATEGY == 1
+PROPAGATION_ONLY(int max_groups = u_propagation.groups;)
+#endif
 block.exit_distance = ray.start_distance;
 block.exit_position = ray.start_position;
 

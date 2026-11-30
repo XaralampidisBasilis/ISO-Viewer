@@ -4,9 +4,9 @@
 #include "../march_blocks/start_block"
 
 #if SKIPPING_STRATEGY == 0
-for (int k = 0; k < MAX_BLOCKS && max_blocks != 0; k++)
+for (int k = 0; k < MAX_BLOCKS PROPAGATION_CONDITION(max_blocks); k++)
 #else
-for (int k = 0; k < MAX_GROUPS && max_blocks != 0; k++)
+for (int k = 0; k < MAX_GROUPS PROPAGATION_CONDITION(max_groups) PROPAGATION_CONDITION(max_blocks); k++)
 #endif
 {
     #include "../march_blocks/advance_blocks"
@@ -22,11 +22,12 @@ for (int k = 0; k < MAX_GROUPS && max_blocks != 0; k++)
     }
 
     // Fine traversal owns only the candidate span up to the active ray limit.
-    if (max_traces == 0) break;
+    PROPAGATION_ONLY(if (max_traces == 0) break;)
     float trace_end = min(block.exit_distance, ray.end_distance);
     if (trace_end <= block.entry_distance) continue;
 
     #if TRACE_SPACING == 1
+    PROPAGATION_ONLY(if (max_cells == 0) break;)
     float cell_entry = block.entry_distance;
     ivec3 cell_coords = startCellCoordsInBlock(block.current_coords, block.entry_position, cell_entry);
     #include "./sample_cell_segments"
@@ -35,9 +36,9 @@ for (int k = 0; k < MAX_GROUPS && max_blocks != 0; k++)
     #include "./start_trace"
 
     // One extra iteration allows for rounding at the last full step.
-    for (int i = 0; i <= MAX_TRACES_IN_BLOCK && max_traces != 0; i++)
+    for (int i = 0; i <= MAX_TRACES_IN_BLOCK PROPAGATION_CONDITION(max_traces); i++)
     {
-        --max_traces;
+        PROPAGATION_ONLY(--max_traces;)
         #include "./update_trace"
         #include "./intersected_trace"
 
@@ -48,5 +49,8 @@ for (int k = 0; k < MAX_GROUPS && max_blocks != 0; k++)
     trace.terminated = trace.distance >= ray.end_distance;
     if (trace.intersected || trace.terminated) break;
     // A partially sampled block stops here so the march cannot jump over unchecked samples.
-    if (max_traces == 0 && trace.distance < trace_end) break;
+    PROPAGATION_ONLY(if (max_traces == 0 && trace.distance < trace_end) break;)
+    #if TRACE_SPACING == 1
+    PROPAGATION_ONLY(if (max_cells == 0 && trace.distance < trace_end) break;)
+    #endif
 }

@@ -68,12 +68,12 @@ export default class RayInspectionResults
 
         const kinds = new Set(spans.map(({ kind }) => kind))
         const shading = [
-            kinds.has('skipped') ? ` ${ray.occupancySkipping ? 'Blue shading marks empty blocks' : 'Mint shading marks skipped empty space'}.` : '',
-            kinds.has('candidate') ? ' Amber shading marks candidate intervals.' : '',
-            kinds.has('tested') ? ' Pink shading marks tested cell intervals.' : '',
+            kinds.has('skipped') ? ` ${ray.occupancySkipping ? 'Periwinkle shading marks empty blocks' : 'Silver shading marks skipped empty space'}.` : '',
+            kinds.has('candidate') ? ' Orange shading marks candidate intervals.' : '',
+            kinds.has('tested') ? ' Teal shading marks tested cell intervals.' : '',
         ].join('')
         const hit = ray.hitState === 1
-            ? ` A rose point with a white ring marks the first hit at ${ray.hitDistance.toFixed(2)} mm with value ${profile.hitValue.toFixed(6)}.`
+            ? ` A coral point with a white ring marks the first hit at ${ray.hitDistance.toFixed(2)} mm with value ${profile.hitValue.toFixed(6)}.`
             : ' No surface hit.'
         canvas.setAttribute('aria-label',
             `Normalized intensity from volume entry to exit. Isovalue ${ray.isovalue.toFixed(3)}.${shading}${hit}`)

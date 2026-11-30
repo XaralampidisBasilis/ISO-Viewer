@@ -2,9 +2,9 @@
 
 #include "./start_trace"
 
-for (int i = 0; i < MAX_TRACES && max_traces != 0; i++)
+for (int i = 0; i < MAX_TRACES PROPAGATION_CONDITION(max_traces); i++)
 {
-    --max_traces;
+    PROPAGATION_ONLY(--max_traces;)
     #include "./update_trace"
     #include "./intersected_trace"
 

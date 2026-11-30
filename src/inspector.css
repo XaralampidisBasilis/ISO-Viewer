@@ -54,14 +54,22 @@
 .check-setting input { margin: 0; accent-color: var(--accent); }
 .settings-error { margin: 0; padding: 7px 14px; color: var(--error); font-size: 12px; }
 
-#propagation-budgets { display: grid; gap: 10px; }
+#debug-propagation-budgets { display: grid; gap: 10px; }
 .propagation-budget { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 8px; }
+.propagation-budget:has(input[disabled]) { opacity: 0.65; }
 .propagation-budget label { color: var(--text); font-size: 12px; }
 .propagation-budget input[type="range"] { grid-column: 1 / -1; width: 100%; margin: 0; accent-color: var(--accent); }
 .propagation-budget input[type="number"] { width: 8ch; padding: 3px 4px; border: 1px solid var(--border); background: var(--field); color: var(--text); font: 12px var(--mono); }
 
 #kernels-panel p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.45; }
-#variant-stages { display: grid; gap: 10px; }
+.variant-matrix { width: 100%; border-collapse: collapse; font-size: 12px; }
+.variant-matrix tr { border-bottom: 1px solid var(--border); }
+.variant-matrix th { font-weight: 400; }
+.variant-matrix thead th { color: var(--muted); }
+.variant-matrix :is(th, td) { padding: 5px 3px; text-align: center; }
+.variant-matrix th:first-child { padding-inline-start: 0; text-align: start; }
+.variant-matrix label { display: grid; min-width: 44px; min-height: 24px; place-items: center; }
+.variant-matrix input { margin: 0; accent-color: var(--accent); }
 #rebuild-variants { justify-self: start; }
 #variant-result { white-space: pre-line; font-variant-numeric: tabular-nums; }
 #variant-result:empty { display: none; }
@@ -75,7 +83,6 @@
     font-size: 13px;
 }
 #ray-wireframe-options { grid-template-columns: minmax(0, 1.15fr) minmax(max-content, 1fr); }
-.ray-bernstein-setting { grid-column: 1 / -1; margin-inline-start: 12px; }
 #ray-inspection-status { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
 #ray-inspection-status:empty { display: none; }
 
@@ -106,6 +113,7 @@
     #isovalue { min-height: 44px; margin-block: 0; }
 }
 @media (pointer: coarse) {
+    .variant-matrix label { min-height: 44px; }
     .debug-categories button, .debug-variables button { min-height: 44px; }
     .check-setting { min-height: 36px; }
 }

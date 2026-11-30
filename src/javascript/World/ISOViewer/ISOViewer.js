@@ -7,7 +7,7 @@ import Configs from '../../Utils/Configs'
 import { debugCounterReference, occupancyMapView } from '../../Utils/DebugViews'
 import { propagationBudgetActive, propagationMaximums } from '../../Utils/Propagation'
 import ISOMaterial from './ISOMaterial'
-import RayTraversalOverlay, { candidateColor, rayColor } from './RayInspection/RayTraversalOverlay'
+import RayTraversalOverlay, { rayColor } from './RayInspection/RayTraversalOverlay'
 
 export default class ISOViewer
 {
@@ -21,7 +21,7 @@ export default class ISOViewer
         this.boxEdges = new THREE.EdgesGeometry(this.mesh.geometry)
         this.boxLineGeometry = new LineSegmentsGeometry().setPositions(Array.from(this.boxEdges.attributes.position.array))
         this.volumeBox = this.createBoxWireframe(rayColor, 1)
-        this.boundingBox = this.createBoxWireframe(candidateColor, 2)
+        this.boundingBox = this.createBoxWireframe('#ffbd57', 2)
         this.rayOverlay = new RayTraversalOverlay(this, experience)
         this.syncShading()
     }
@@ -127,6 +127,7 @@ export default class ISOViewer
             DEBUG_ENABLED: Number(debugEnabled),
             DISCARDING_ENABLED: Number(!debugEnabled || surfaceDiagnostic),
             VARIATION_METHOD: configs.effectiveRootSolver,
+            PROPAGATION_ENABLED: Number(configs.propagationEnabled),
             MAX_CELLS: maxCellSegments,
             MAX_CELLS_IN_BLOCK: cellsPerBlock,
             MAX_TRACES: maxCellSegments * traceStepsPerCell,

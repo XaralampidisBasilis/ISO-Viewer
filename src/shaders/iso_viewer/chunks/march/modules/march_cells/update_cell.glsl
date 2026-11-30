@@ -12,7 +12,7 @@ cell.exit_position = camera.position + ray.direction * cell.exit_distance;
 cell.span_distance = cell.exit_distance - cell.entry_distance;
 
 #if RAY_CAPTURE == 1
-ivec3 capture_cell_coords = cell.coords;
+captureCandidateCell(cell.coords, cell.entry_distance, cell.exit_distance);
 #endif
 
 // Advance the cursor for the next iteration. The solver still uses the interval above.
