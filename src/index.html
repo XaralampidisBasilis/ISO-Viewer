@@ -230,12 +230,15 @@
                             <p id="ray-inspection-status" role="status">Select ray, then click the scan. Rotate to inspect the path.</p>
                             <fieldset class="control-group" id="ray-wireframe-options">
                                 <legend>Wireframes</legend>
-                                <label class="check-setting"><input type="checkbox" data-ray-layer="skipRegions"> Skipped regions</label>
-                                <label class="check-setting"><input type="checkbox" data-ray-layer="skipRegionFill" aria-label="Fill skipped regions"> Fill</label>
+                                <label class="check-setting"><input type="checkbox" data-ray-layer="skipRegions"> Empty Space</label>
+                                <label class="check-setting"><input type="checkbox" data-ray-layer="skipRegionFill" aria-label="Fill empty space"> Fill</label>
+                                <label class="check-setting"><input type="checkbox" data-ray-layer="skipStartBlocks"> Empty blocks</label>
+                                <label class="check-setting"><input type="checkbox" data-ray-layer="skipStartBlockFill" aria-label="Fill empty blocks"> Fill</label>
                                 <label class="check-setting"><input type="checkbox" data-ray-layer="candidateBlocks"> Occupied blocks</label>
                                 <label class="check-setting"><input type="checkbox" data-ray-layer="candidateBlockFill" aria-label="Fill occupied blocks"> Fill</label>
                                 <label class="check-setting"><input type="checkbox" data-ray-layer="testedCells"> Tested cells</label>
                                 <label class="check-setting"><input type="checkbox" data-ray-layer="testedCellFill" aria-label="Fill tested cells"> Fill</label>
+                                <label class="check-setting ray-bernstein-setting" title="Muted rose: Bernstein rejected. Pink: root tested."><input type="checkbox" data-ray-layer="bernsteinOutcomes"> Bernstein outcomes</label>
                             </fieldset>
                             <fieldset class="control-group">
                                 <legend>Points</legend>
@@ -299,7 +302,7 @@
                     <table class="ray-summary">
                         <caption>Summary</caption>
                         <tbody>
-                            <tr><th scope="row" title="One skipped region can span multiple blocks."><i class="ray-skip-swatch" aria-hidden="true"></i>Skipped regions</th><td id="ray-skipped-regions"></td></tr>
+                            <tr><th scope="row" title="Counts empty regions skipped along the ray. A region can span multiple blocks."><i class="ray-skip-swatch" aria-hidden="true"></i>Empty Space</th><td id="ray-skipped-regions"></td></tr>
                             <tr><th scope="row" title="Distinct candidate blocks along the ray."><i class="ray-candidate-swatch" aria-hidden="true"></i>Candidate blocks</th><td id="ray-occupied-blocks"></td></tr>
                             <tr><th scope="row"><i class="ray-tested-swatch" aria-hidden="true"></i>Tested cells</th><td id="ray-cells"></td></tr>
                             <tr><th scope="row" title="Includes the initial samples used to seed a run."><i class="ray-tested-swatch ray-trace-swatch" aria-hidden="true"></i>Trace samples</th><td id="ray-traces"></td></tr>

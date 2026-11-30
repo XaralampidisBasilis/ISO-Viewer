@@ -4,20 +4,26 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js'
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js'
 import fragmentShader from '../../../shaders/iso_viewer/capture.glsl'
 import profileShader from '../../../shaders/iso_viewer/profile.glsl'
-import { appendBox } from './RayInspectionGeometry'
+import { appendBox, boxCrossingDistances } from './RayInspectionGeometry'
 import { decodeRayCapture } from './RayInspectionCapture'
 import { drawRayProfile } from './RayIntensityProfile'
-import { candidateColor, crossingColor, hitColor, hitRingColor, pathColor, skipColor, spanColors, testedColor } from './RayInspectionColors'
+import { bernsteinRejectedColor, candidateColor, crossingColor, hitColor, hitRingColor, pathColor, skipColor, skipStartColor, spanColors, testedColor } from './RayInspectionColors'
 
 const chooseRay = 'Select ray, then click the scan. Orbit to inspect the path from the side.'
 export const rayColor = '#ffffff'
 export { candidateColor, skipColor }
 const spanRGB = Object.fromEntries(Object.entries(spanColors).map(([kind, color]) =>
     [kind, new THREE.Color(color).toArray()]))
+const skipBlockRGB = new THREE.Color(skipStartColor).toArray()
 const boundaryTolerance = 1e-5
 const profileSamples = 320
 const resultLayers = ['profile', 'shading', 'summary']
-const fillOutlines = { candidateBlockFill: 'candidateBlocks', testedCellFill: 'testedCells', skipRegionFill: 'skipRegions' }
+const fillOutlines = {
+    candidateBlockFill: 'candidateBlocks',
+    testedCellFill: 'testedCells',
+    skipRegionFill: 'skipRegions',
+    skipStartBlockFill: 'skipStartBlocks',
+}
 
 function useScreenSpaceDashes(material)
 {
@@ -80,17 +86,18 @@ export default class RayTraversalOverlay
         this.elements = experience.gui.elements
         this.results = this.elements['ray-results']
         this.layerControls = Array.from(this.panel.querySelectorAll('[data-ray-layer]'))
-        this.preferences = { uniformCandidateBlocks: true }
+        this.preferences = { uniformCandidateBlocks: true, occupancySkipBlocks: true }
         this.layers = {}
         for (const { dataset: { rayLayer } } of this.layerControls)
         {
-            this.preferences[rayLayer] = true
-            if (resultLayers.includes(rayLayer)) continue
+            this.preferences[rayLayer] = rayLayer !== 'skipStartBlocks' && rayLayer !== 'bernsteinOutcomes'
+            if (resultLayers.includes(rayLayer) || rayLayer === 'bernsteinOutcomes') continue
             const group = new THREE.Group()
             this.layers[rayLayer] = group
             this.group.add(group)
         }
-        for (const layer of ['clippingBounds', 'skipCrossings', 'hitLabel', 'labels'])
+        for (const layer of ['clippingBounds', 'skipCrossings', 'skipBlockCrossings', 'coincidentSkipBlocks', 'coincidentSkipBlockFill',
+            'rootTestedCells', 'rootTestedFill', 'bernsteinRejectedCells', 'bernsteinRejectedFill', 'hitLabel', 'labels'])
         {
             this.layers[layer] = new THREE.Group()
             this.group.add(this.layers[layer])
@@ -249,18 +256,21 @@ export default class RayTraversalOverlay
 
     preferenceKey(layer)
     {
-        const { MARCHING_METHOD, TRACE_SPACING } = this.viewer.material.defines
+        const { MARCHING_METHOD, TRACE_SPACING, SKIPPING_METHOD } = this.viewer.material.defines
+        if (layer === 'skipStartBlocks' && SKIPPING_METHOD === 0) return 'occupancySkipBlocks'
         return layer === 'candidateBlocks' && MARCHING_METHOD === 1 && TRACE_SPACING === 0
             ? 'uniformCandidateBlocks' : layer
     }
 
     layerAvailable(layer)
     {
-        const { MARCHING_METHOD, TRACE_SPACING, SKIPPING_ENABLED } = this.viewer.material.defines
+        const { MARCHING_METHOD, TRACE_SPACING, SKIPPING_ENABLED, SKIPPING_METHOD, BERNSTEIN_ENABLED } = this.viewer.material.defines
         const outline = fillOutlines[layer] ?? layer
-        if (['candidateBlocks', 'skipRegions', 'blockCrossings'].includes(outline)) return SKIPPING_ENABLED === 1
+        if (outline === 'skipRegions') return SKIPPING_ENABLED === 1 && SKIPPING_METHOD !== 0
+        if (['candidateBlocks', 'skipStartBlocks', 'blockCrossings'].includes(outline)) return SKIPPING_ENABLED === 1
         if (outline === 'testedCells' || layer === 'cellCrossings') return MARCHING_METHOD === 0 || TRACE_SPACING === 1
         if (layer === 'traceSamples') return MARCHING_METHOD === 1
+        if (layer === 'bernsteinOutcomes') return MARCHING_METHOD === 0 && BERNSTEIN_ENABLED === 1
         return true
     }
 
@@ -268,7 +278,8 @@ export default class RayTraversalOverlay
     {
         const { configs } = this.experience
         const candidateBlocks = this.preferences[this.preferenceKey('candidateBlocks')]
-        const skipRegions = this.preferences.skipRegions
+        const skipRegions = this.layerAvailable('skipRegions') && this.preferences.skipRegions
+        const skipBlocks = this.layerAvailable('skipStartBlocks') && this.preferences[this.preferenceKey('skipStartBlocks')]
         for (const input of this.layerControls)
         {
             const layer = input.dataset.rayLayer
@@ -276,8 +287,8 @@ export default class RayTraversalOverlay
             const outline = fillOutlines[layer]
             let enabled = available
             if (outline) enabled &&= this.preferences[this.preferenceKey(outline)]
-            else if (layer === 'blockCrossings') enabled &&= candidateBlocks || skipRegions
-            else if (layer === 'cellCrossings') enabled &&= this.preferences.testedCells
+            else if (layer === 'blockCrossings') enabled &&= candidateBlocks || skipRegions || skipBlocks
+            else if (layer === 'cellCrossings' || layer === 'bernsteinOutcomes') enabled &&= this.preferences.testedCells
 
             input.checked = available && this.preferences[this.preferenceKey(layer)]
             input.disabled = !enabled
@@ -287,6 +298,17 @@ export default class RayTraversalOverlay
         const blockCrossings = this.layerAvailable('blockCrossings') && this.preferences.blockCrossings
         this.layers.blockCrossings.visible = blockCrossings && candidateBlocks
         this.layers.skipCrossings.visible = blockCrossings && skipRegions
+        this.layers.skipBlockCrossings.visible = blockCrossings && skipBlocks
+        this.layers.coincidentSkipBlocks.visible = skipBlocks && !skipRegions
+        this.layers.coincidentSkipBlockFill.visible =
+            skipBlocks && this.preferences.skipStartBlockFill && !this.layers.skipRegionFill.visible
+        const showOutcomes = this.layerAvailable('bernsteinOutcomes') && this.preferences.bernsteinOutcomes
+        const showTestedCells = this.layers.testedCells.visible
+        const showTestedFill = this.layers.testedCellFill.visible
+        this.layers.testedCells.visible = showTestedCells && !showOutcomes
+        this.layers.testedCellFill.visible = showTestedFill && !showOutcomes
+        this.layers.rootTestedCells.visible = this.layers.bernsteinRejectedCells.visible = showTestedCells && showOutcomes
+        this.layers.rootTestedFill.visible = this.layers.bernsteinRejectedFill.visible = showTestedFill && showOutcomes
         this.layers.labels.visible = this.preferences.bounds
         this.layers.hitLabel.visible = this.preferences.hit
         this.layers.clippingBounds.visible = this.preferences.bounds && (configs.boundingBoxEnabled || configs.boundingBoxVisible)
@@ -467,6 +489,8 @@ export default class RayTraversalOverlay
             cellAlignedTraces,
             usesCells: defines.MARCHING_METHOD === 0 || cellAlignedTraces,
             skippingEnabled: defines.SKIPPING_ENABLED === 1,
+            occupancySkipping: defines.SKIPPING_METHOD === 0,
+            bernsteinEnabled: defines.MARCHING_METHOD === 0 && defines.BERNSTEIN_ENABLED === 1,
             clippingEnabled: defines.BBOX_ENABLED === 1,
             skipMethod: this.elements.settings.querySelector('[data-config="skippingMethod"]').options[defines.SKIPPING_METHOD].text,
             interpolation: this.elements.settings.querySelector('[data-config="interpolationMethod"]').options[defines.INTERPOLATION_METHOD].text,
@@ -475,6 +499,7 @@ export default class RayTraversalOverlay
         }
         const ray = decodeRayCapture(capture, settings, spacing)
         this.captureResult = ray
+        this.results.classList.toggle('occupancy-skipping', ray.occupancySkipping)
         this.elements['ray-hit-cell-note'].hidden = !ray.hitOutsideCandidateBlocks
         const description = [
             'Full traversal',
@@ -577,7 +602,7 @@ export default class RayTraversalOverlay
 
         const kinds = new Set(spans.map(({ kind }) => kind))
         const shading = [
-            kinds.has('skipped') ? ' Blue shading marks skipped intervals.' : '',
+            kinds.has('skipped') ? ` ${ray.occupancySkipping ? 'Blue shading marks empty blocks' : 'Mint shading marks skipped empty space'}.` : '',
             kinds.has('candidate') ? ' Amber shading marks candidate intervals.' : '',
             kinds.has('tested') ? ' Pink shading marks tested cell intervals.' : '',
         ].join('')
@@ -602,13 +627,37 @@ export default class RayTraversalOverlay
         this.addBoxFill('candidateBlockFill', ray.uniqueBlocks, candidateColor, 0.06)
         this.addBoxFill('testedCellFill', ray.uniqueCells, testedColor, 0.08)
         this.addLines('skipRegions', boxes(ray.skipRegions), skipColor, 1.25, 10, 0.8)
+        const skipStartBlocks = []
+        const coincidentSkipBlocks = []
+        for (const { coords, minimum, maximum } of ray.skipRegions)
+        {
+            const startMinimum = coords.map((coord, axis) => THREE.MathUtils.clamp(coord * ray.blockSize - 0.5, 0, dimensions[axis]))
+            const startMaximum = coords.map((coord, axis) => THREE.MathUtils.clamp((coord + 1) * ray.blockSize - 0.5, 0, dimensions[axis]))
+            const coincident = startMinimum.every((value, axis) => value === minimum[axis] && startMaximum[axis] === maximum[axis])
+            const blocks = coincident ? coincidentSkipBlocks : skipStartBlocks
+            blocks.push({ minimum: startMinimum, maximum: startMaximum })
+        }
+        this.addBoxFill('skipStartBlockFill', skipStartBlocks, skipStartColor, 0.08)
+        this.addLines('skipStartBlocks', boxes(skipStartBlocks), skipStartColor, 1.25, 10.25, 0.9)
+        this.addBoxFill('coincidentSkipBlockFill', coincidentSkipBlocks, skipStartColor, 0.08)
+        this.addLines('coincidentSkipBlocks', boxes(coincidentSkipBlocks), skipStartColor, 1.25, 10.25, 0.9)
         this.addLines('candidateBlocks', boxes(ray.uniqueBlocks), candidateColor, 1.5, 10, 0.8)
         this.addLines('testedCells', boxes(ray.uniqueCells, new Set()), testedColor, 1.25, 10.5)
+        if (ray.bernsteinEnabled)
+        {
+            const rootTested = ray.uniqueCells.filter(cell => !cell.bernsteinRejected)
+            const rejected = ray.uniqueCells.filter(cell => cell.bernsteinRejected)
+            const cellEdges = new Set()
+            this.addLines('rootTestedCells', boxes(rootTested, cellEdges), testedColor, 1.25, 10.5)
+            this.addLines('bernsteinRejectedCells', boxes(rejected, cellEdges), bernsteinRejectedColor, 1.25, 10.5)
+            this.addBoxFill('rootTestedFill', rootTested, testedColor, 0.08)
+            this.addBoxFill('bernsteinRejectedFill', rejected, bernsteinRejectedColor, 0.06)
+        }
 
         const pathPositions = [], pathColors = []
         for (const { entry, exit, kind } of ray.spans)
         {
-            const rgb = spanRGB[kind]
+            const rgb = kind === 'skipped' && ray.occupancySkipping ? skipBlockRGB : spanRGB[kind]
             pathPositions.push(...at(entry).toArray(), ...at(exit).toArray())
             pathColors.push(...rgb, ...rgb)
         }
@@ -634,6 +683,8 @@ export default class RayTraversalOverlay
         }
         this.addCrossings('blockCrossings', crossings(ray.candidateBlocks.flatMap(({ entry, exit }) => [entry, exit])))
         this.addCrossings('skipCrossings', crossings(ray.skipRegions.flatMap(({ entry, exit }) => [entry, exit])))
+        this.addCrossings('skipBlockCrossings', crossings([...skipStartBlocks, ...coincidentSkipBlocks].flatMap(block =>
+            boxCrossingDistances(ray.origin, ray.direction, block))))
 
         if (ray.uniformStepping)
             this.addCrossings('traceSamples', ray.traceSamples.map(({ position }) => this.local(position)), testedColor)

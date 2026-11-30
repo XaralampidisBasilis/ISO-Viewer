@@ -269,7 +269,8 @@ progress { width: min(175px, 100%); height: 6px; accent-color: var(--accent); }
 .ray-summary th { color: var(--muted); font-weight: 400; text-align: start; }
 .ray-summary td { text-align: end; font: 12px var(--mono); }
 .ray-summary th i { display: inline-block; width: 8px; height: 8px; margin-right: 5px; }
-.ray-skip-swatch { border: 1px solid #2781a5; }
+.ray-skip-swatch { border: 1px solid #398b70; }
+.ray-results.occupancy-skipping .ray-skip-swatch { border-color: #2781a5; }
 .ray-candidate-swatch { border: 1px solid #b97d26; }
 .ray-tested-swatch { border: 1px solid #ac4d7b; }
 .ray-trace-swatch { border-color: #211d20; border-radius: 50%; background: #f187b8; }

@@ -1,4 +1,4 @@
-import { hitColor, hitRingColor, spanColors } from './RayInspectionColors'
+import { hitColor, hitRingColor, skipStartColor, spanColors } from './RayInspectionColors'
 
 /** Match the MIP inspector's profile, marking ISO's first crossing rather than a maximum. */
 export function drawRayProfile(canvas, profile, ray, spans)
@@ -38,7 +38,9 @@ export function drawRayProfile(canvas, profile, ray, spans)
 
     for (const { entry, exit, kind } of spans)
     {
-        if (kind !== 'unclassified') shadeInterval(entry, exit, `${spanColors[kind]}40`)
+        if (kind === 'unclassified') continue
+        const color = kind === 'skipped' && ray.occupancySkipping ? skipStartColor : spanColors[kind]
+        shadeInterval(entry, exit, `${color}40`)
     }
 
     context.strokeStyle = '#bc7185'

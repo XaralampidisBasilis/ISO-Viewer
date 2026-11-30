@@ -16,7 +16,7 @@ for (int j = 0; j < MAX_CELLS && max_traces != 0; j++)
     if (cell_end > cell_entry)
     {
         #if RAY_CAPTURE == 1
-        captureCandidateCell(cell_coords, cell_entry, cell_end);
+        captureCandidateCell(cell_coords, cell_entry, cell_end, false);
         #endif
         #if DEBUG_ENABLED == 1
         stats.num_cells += 1;

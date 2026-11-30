@@ -75,6 +75,7 @@
     font-size: 13px;
 }
 #ray-wireframe-options { grid-template-columns: minmax(0, 1.15fr) minmax(max-content, 1fr); }
+.ray-bernstein-setting { grid-column: 1 / -1; margin-inline-start: 12px; }
 #ray-inspection-status { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
 #ray-inspection-status:empty { display: none; }
 

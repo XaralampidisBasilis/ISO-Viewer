@@ -17,3 +17,27 @@ export function appendBox(positions, minimum, maximum, dimensions, edges)
         positions.push(...corners[a], ...corners[b])
     }
 }
+
+export function boxCrossingDistances(origin, direction, { minimum, maximum })
+{
+    let entry = -Infinity
+    let exit = Infinity
+    for (const [axis, component] of ['x', 'y', 'z'].entries())
+    {
+        const start = origin[component]
+        const step = direction[component]
+        if (step === 0)
+        {
+            if (start < minimum[axis] || start > maximum[axis]) return []
+            continue
+        }
+
+        const near = (minimum[axis] - start) / step
+        const far = (maximum[axis] - start) / step
+        entry = Math.max(entry, Math.min(near, far))
+        exit = Math.min(exit, Math.max(near, far))
+        if (entry >= exit) return []
+    }
+
+    return [entry, exit]
+}
