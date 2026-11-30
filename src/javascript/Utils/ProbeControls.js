@@ -31,7 +31,6 @@ const _startEvent = { type: 'start' };
  */
 const _endEvent = { type: 'end' };
 
-const _EPS = 0.000001;
 const _STATE = { NONE: - 1, FPS_LOOK: 0, ZOOM: 1, PAN: 2, TOUCH_LOOK: 3, TOUCH_ZOOM_PAN: 4 };
 
 // temporary vectors/quaternions (internals)
@@ -359,31 +358,19 @@ class ProbeControls extends Controls {
 		// NOTE: We deliberately DO NOT recompute position = target + eye here,
 		// to avoid tiny initial drift. Zoom handler applies it when _eye changes.
 
-		const quatChanged = ( 8 * ( 1 - this._lastQuaternion.dot( this.object.quaternion ) ) > _EPS );
-		const posChanged = ( this._lastPosition.distanceToSquared( this.object.position ) > _EPS );
+        // Precision flight can move only a fraction of a voxel per frame.
+        const { position, quaternion, zoom, isOrthographicCamera } = this.object;
+        const positionChanged = ! this._lastPosition.equals( position );
+        const rotationChanged = ! this._lastQuaternion.equals( quaternion );
+        const zoomChanged = isOrthographicCamera && this._lastZoom !== zoom;
 
-		if ( this.object.isOrthographicCamera ) {
-
-			if ( posChanged || quatChanged || this._lastZoom !== this.object.zoom ) {
-
-				this.dispatchEvent( _changeEvent );
-				this._lastPosition.copy( this.object.position );
-				this._lastQuaternion.copy( this.object.quaternion );
-				this._lastZoom = this.object.zoom;
-
-			}
-
-		} else {
-
-			if ( posChanged || quatChanged ) {
-
-				this.dispatchEvent( _changeEvent );
-				this._lastPosition.copy( this.object.position );
-				this._lastQuaternion.copy( this.object.quaternion );
-
-			}
-
-		}
+        if ( positionChanged || rotationChanged || zoomChanged )
+        {
+            this.dispatchEvent( _changeEvent );
+            this._lastPosition.copy( position );
+            this._lastQuaternion.copy( quaternion );
+            if ( isOrthographicCamera ) this._lastZoom = zoom;
+        }
 
 	}
 

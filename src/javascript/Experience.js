@@ -90,13 +90,16 @@ export default class Experience
     cameraChanged()
     {
         if (!this.ready) return
-        this.renderer.setInteractionScale(0.72)
-        clearTimeout(this.settleTimer)
-        this.settleTimer = setTimeout(() =>
+        if (this.configs.adaptiveResolution)
         {
-            this.renderer.setInteractionScale(1)
-            this.invalidate()
-        }, 160)
+            this.renderer.setInteractionScale(0.72)
+            clearTimeout(this.settleTimer)
+            this.settleTimer = setTimeout(() =>
+            {
+                this.renderer.setInteractionScale(1)
+                this.invalidate()
+            }, 160)
+        }
         this.invalidate()
     }
 
@@ -217,6 +220,12 @@ export default class Experience
         this.pending = new Map()
         for (const [key, value] of changes)
             if (this.configs[key] === value) changes.delete(key)
+        if (changes.delete('adaptiveResolution') && !this.configs.adaptiveResolution)
+        {
+            clearTimeout(this.settleTimer)
+            this.renderer.setInteractionScale(1)
+            this.invalidate()
+        }
         if (!changes.size)
         {
             this.gui.sync()

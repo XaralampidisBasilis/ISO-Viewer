@@ -70,7 +70,7 @@ export function drawRayProfile(canvas, profile, ray, spans)
     context.strokeStyle = hitRingColor
     context.lineWidth = 2
     context.beginPath()
-    context.arc(hitX, hitY, 7, 0, Math.PI * 2)
+    context.arc(hitX, hitY, 7.5, 0, Math.PI * 2)
     context.fill()
     context.stroke()
 }

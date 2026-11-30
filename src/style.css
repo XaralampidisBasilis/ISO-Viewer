@@ -232,10 +232,6 @@ progress { width: min(175px, 100%); height: 6px; accent-color: var(--accent); }
     pointer-events: none;
 }
 #empty-view { inset-inline-start: auto; }
-#ray-inspection { display: grid; gap: 9px; margin-top: 8px; }
-#ray-inspection-status { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
-#ray-inspection-status:empty { display: none; }
-.ray-actions { display: flex; flex-wrap: wrap; gap: 7px; }
 .webgl.ray-selecting, .webgl.ray-selecting:active { cursor: crosshair; }
 .ray-results {
     grid-area: results;
@@ -263,9 +259,6 @@ progress { width: min(175px, 100%); height: 6px; accent-color: var(--accent); }
 .ray-results-body { display: grid; align-content: start; gap: 14px; padding: 11px; }
 .ray-capture-context { display: grid; gap: 3px; }
 #ray-outcome { margin: 0; font-size: 13px; font-weight: 700; }
-.ray-summary-details { margin-top: 8px; font-size: 12px; }
-.ray-summary-details summary { cursor: pointer; color: var(--muted); }
-.ray-summary-details table { margin-top: 6px; }
 #profile-panel { display: grid; gap: 7px; }
 #ray-profile { display: block; width: 100%; min-width: 0; height: auto; background: #211d20; }
 .profile-axis-label { color: var(--muted); font-size: 11px; text-align: center; }

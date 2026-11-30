@@ -52,6 +52,7 @@ export default class Configs extends EventEmitter
             bernsteinEnabled: true,
             skippingEnabled: true,
             boundingBoxEnabled: true,
+            adaptiveResolution: true,
             boundingBoxVisible: false,
             volumeBoxVisible: false,
             cubeOverlay: 'orientation',

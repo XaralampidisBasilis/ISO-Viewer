@@ -65,13 +65,18 @@
 #rebuild-variants { justify-self: start; }
 #variant-result { white-space: pre-line; font-variant-numeric: tabular-nums; }
 #variant-result:empty { display: none; }
-#ray-inspection { display: grid; gap: 8px; }
-#ray-inspection .control-group { gap: 6px; }
-#ray-inspection .ray-fill-setting { margin-inline-start: 18px; }
-#select-ray { justify-self: start; }
-#ray-inspection-status { margin: 0; color: var(--muted); font-size: 12px; }
+#ray-inspection { display: grid; gap: 10px; }
+.ray-actions { display: flex; gap: 8px; }
+#ray-inspection .control-group { gap: 6px 10px; padding: 0; border: 0; }
+#ray-inspection .control-group legend {
+    inline-size: 100%;
+    padding: 7px 0 6px;
+    border-block-start: 1px solid var(--border);
+    font-size: 13px;
+}
+#ray-wireframe-options { grid-template-columns: minmax(0, 1.15fr) minmax(max-content, 1fr); }
+#ray-inspection-status { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
 #ray-inspection-status:empty { display: none; }
-.webgl.ray-selecting { cursor: crosshair; }
 
 #debug-options { display: grid; gap: 10px; }
 .debug-views { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.22fr); align-items: start; gap: 8px; min-width: 0; }
