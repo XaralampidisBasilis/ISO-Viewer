@@ -52,13 +52,13 @@
             <details name="app-menu">
                 <summary>Controls</summary>
                 <div class="menu-panel">
-                    <button type="button" data-control-panel="render-panel" aria-controls="render-panel" aria-current="true">Rendering</button>
-                    <button type="button" data-control-panel="propagation-panel" aria-controls="propagation-panel">Propagation</button>
                     <button type="button" data-control-panel="shading-panel" aria-controls="shading-panel">Shading</button>
-                    <button type="button" data-control-panel="overlays-panel" aria-controls="overlays-panel">Overlays</button>
+                    <button type="button" data-control-panel="render-panel" aria-controls="render-panel" aria-current="true">Rendering</button>
                     <button type="button" data-control-panel="ray-inspection-panel" aria-controls="ray-inspection-panel">Ray inspection</button>
-                    <button type="button" data-control-panel="kernels-panel" aria-controls="kernels-panel">Kernels</button>
+                    <button type="button" data-control-panel="overlays-panel" aria-controls="overlays-panel">Overlays</button>
                     <button type="button" data-control-panel="debug-panel" aria-controls="debug-panel">Debug</button>
+                    <button type="button" data-control-panel="propagation-panel" aria-controls="propagation-panel">Propagation</button>
+                    <button type="button" data-control-panel="kernels-panel" aria-controls="kernels-panel">Kernels</button>
                 </div>
             </details>
             <details name="app-menu">
@@ -83,7 +83,7 @@
                 <div class="loading" id="loading" role="status" aria-live="polite">
                     <strong id="loading-title">Starting the viewer</strong>
                     <span id="loading-description">Head &amp; neck CT angiography</span>
-                    <progress id="loading-progress" aria-label="Scan download"></progress>
+                    <progress id="loading-progress" aria-label="Scan loading progress"></progress>
                     <button type="button" id="retry" hidden>Reload viewer</button>
                 </div>
                 <div class="stage-message" role="status" id="empty-view" hidden>No surface at this isovalue</div>

@@ -156,8 +156,8 @@ export default class Experience
         this.gui.busy(true)
         const loadingLabel = file ? 'Reading the local scan' : quality === 'detail'
             ? 'Downloading the high-detail scan' : 'Downloading the CTA preview'
-        if (initial && file) this.gui.startLocalLoad()
-        const progress = (loaded, total) => this.gui.setProgress(initial, loadingLabel, loaded, total)
+        this.gui.startScanLoad(file)
+        const progress = (loaded, total) => this.gui.setProgress(true, loadingLabel, loaded, total)
         progress()
 
         try
@@ -181,7 +181,7 @@ export default class Experience
                 this.configs.skippingMethod = 'isotropicDistance'
 
             this.validateGrid(volume, factor, this.configs.blockSize, this.configs.skippingMethod)
-            await this.computes.rebuild(volume, factor, range, label => this.gui.setProgress(initial, label), signal)
+            await this.computes.rebuild(volume, factor, range, label => this.gui.setProgress(true, label), signal)
             if (this.contextLost || signal.aborted) return
 
             this.configs.downscaleFactor = factor

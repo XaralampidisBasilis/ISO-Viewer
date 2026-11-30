@@ -696,18 +696,20 @@ export default class GUI
         for (const button of this.qualityButtons) button.disabled = busy
     }
 
-    startLocalLoad()
+    startScanLoad(file)
     {
-        this.elements['loading-description'].textContent = 'Opening a NIfTI file from this device'
-        this.elements['loading-progress'].hidden = false
+        this.elements['loading-description'].textContent = file
+            ? 'Opening a NIfTI file from this device'
+            : 'Head & neck CT angiography'
         this.elements.retry.hidden = true
+        this.elements.loading.hidden = false
     }
 
-    setProgress(initial, label, loaded, total)
+    setProgress(fullViewport, label, loaded, total)
     {
         if (!this.elements['settings-error'].hidden) this.elements['settings-error'].hidden = true
-        const bar = this.elements[initial ? 'loading-progress' : 'quality-progress']
-        if (initial)
+        const bar = this.elements[fullViewport ? 'loading-progress' : 'quality-progress']
+        if (fullViewport)
         {
             const title = this.elements['loading-title']
             if (title.textContent !== label) title.textContent = label
@@ -719,7 +721,7 @@ export default class GUI
             this.elements['quality-notice'].hidden = false
         }
 
-        bar.hidden = !initial && loaded === undefined
+        bar.hidden = !fullViewport && loaded === undefined
         if (total > 0) bar.value = Math.min(1, loaded / total)
         else bar.removeAttribute('value')
     }
@@ -757,6 +759,7 @@ export default class GUI
         }
         else
         {
+            this.elements.loading.hidden = true
             this.busy(false)
             this.sync()
             const notice = this.elements['settings-error']
