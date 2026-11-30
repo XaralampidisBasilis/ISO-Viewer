@@ -1,6 +1,8 @@
 #ifndef STRUCT_BOX
 #define STRUCT_BOX
 
+// Full-volume interval and direction-independent distance bounds.
+// Occupancy clipping updates Ray separately, so profiles can still span this interval.
 struct Box 
 {  
     vec3  entry_position;   

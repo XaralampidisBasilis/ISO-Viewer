@@ -1,6 +1,7 @@
 #ifndef STRUCT_DEBUG
 #define STRUCT_DEBUG
 
+// Scratch colors exposed by the custom-variable diagnostics.
 struct Debug 
 {
     vec4 variable0;

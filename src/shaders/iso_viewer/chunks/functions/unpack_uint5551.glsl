@@ -2,6 +2,7 @@
 #ifndef UNPACK_UINT5551
 #define UNPACK_UINT5551
 
+// Decode the viewer's packed distance extents and occupancy bit.
 uvec4 unpack_uint5551(in uint packed)
 {
     return uvec4(

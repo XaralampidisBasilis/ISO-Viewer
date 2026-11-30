@@ -1,3 +1,5 @@
+// Polynomial reconstruction constants for cell-local t in [0, 1].
+// Power-basis coefficients are stored in ascending degree.
 
 // Sampling points to compute the interpolation polynomials
 const vec4 sampling_points = vec4(0, 1, 2, 3) / 3.0;
@@ -18,8 +20,7 @@ const mat3 quad_bernstein = mat3(
     4, -5, 4      
 ) / 4.0;
 
-// Samples-to-Bernstein transformation matrix for a cubic polynomial sampled at points [0, 1/3, 2/3, 1]
-// Transforms 4 samples of a quadratic function at those positions into polynomial coefficients
+// Inverse Vandermonde transform from four cubic samples to power coefficients.
 const mat4 cubic_inv_vander = mat4(
     2,   0,   0,  0,   
     -11,  18,  -9,  2,   
@@ -27,8 +28,7 @@ const mat4 cubic_inv_vander = mat4(
     -9,  27, -27,  9
 ) / 2.0;
 
-// Samples-to-Bernstein transformation matrix for a cubic polynomial sampled at points [0, 1/3, 2/3, 1]
-// Transforms 4 samples of a quadratic function at those positions into Bernstein coefficients
+// Map four cubic samples at t = 0, 1/3, 2/3, and 1 to Bernstein coefficients.
 const mat4 cubic_bernstein = mat4(
     6, 0, 0, 0,  
     -5, 18, -9, 2, 

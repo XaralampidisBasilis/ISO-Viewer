@@ -1,4 +1,4 @@
-// COMPUTE DEBUG 
+// Show the trace cursor and the residual at its final sample.
 
 // intersected
 vec4 debug_trace_intersected = to_color(trace.intersected);

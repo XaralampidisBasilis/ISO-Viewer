@@ -1,6 +1,7 @@
 #ifndef STRUCT_STATS
 #define STRUCT_STATS
 
+// Per-ray instrumentation. Fetch counters track instrumented texture lookups.
 struct Stats
 {
     int num_volume_fetches;

@@ -10,6 +10,7 @@ license:
 #ifndef MMIX
 #define MMIX
 
+// A 0/1 integer mask selects coordinates without converting them to floats.
 int    mmix(in int    a, in int    b, in int    pct) { return a + (b - a) * pct; }
 ivec2  mmix(in ivec2  a, in ivec2  b, in int    pct) { return a + (b - a) * pct; }
 ivec3  mmix(in ivec3  a, in ivec3  b, in int    pct) { return a + (b - a) * pct; }

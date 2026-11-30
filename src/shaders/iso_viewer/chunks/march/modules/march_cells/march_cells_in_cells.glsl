@@ -1,3 +1,5 @@
+// Cell DDA over the active ray when skipping is disabled. Walk in increasing distance
+// and stop at the first qualifying cell or the traversal limit.
 
 #include "./start_cell"
 

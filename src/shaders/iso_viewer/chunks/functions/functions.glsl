@@ -1,3 +1,6 @@
+// Viewer sampling and geometry helpers. Compile only the DDA and interpolation
+// functions required by the selected traversal variants.
+
 #include "./sample_value"
 #include "./sample_distance"
 #include "./compute_gradient"

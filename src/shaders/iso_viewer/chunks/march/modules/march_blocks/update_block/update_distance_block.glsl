@@ -1,3 +1,6 @@
+// Cross the region described by the decoded distance-map extents.
+// Share its exact exit with the next coarse step or candidate traversal.
+
 // Fine marching hands off at the shared block faces.
 block.min_position = vec3(block.min_coords * u_volume.block_size) - 0.5;
 block.max_position = vec3((block.max_coords + 1) * u_volume.block_size) - 0.5;

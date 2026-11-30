@@ -17,6 +17,7 @@ vec3 turbo(float t)
     return palette(clamp(t, 0.0, 1.0), a, b0, c0, d0, b1, c1, d1);
 }
 
+// Extend saturated Turbo toward white for normalized counters above 1.
 vec3 turboBurn(float t)
 {
     float burn = 1.0 - exp(-4.0 * max(t - 1.0, 0.0));

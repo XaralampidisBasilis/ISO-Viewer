@@ -6,6 +6,8 @@ MRIcroGL Gradients
 GPU Gems 2, Chapter 20. Fast Third-Order Texture Filtering 
 (https://developer.nvidia.com/gpugems/gpugems2/part-iii-high-quality-rendering/chapter-20-fast-third-order-texture-filtering),
 */
+// Estimate the gradient from filtered samples on opposite sides of the hit.
+// Pure Hessian terms use the shared second-difference sampler.
 #ifndef COMPUTE_GRADIENT_TRILINEAR_SOBEL
 #define COMPUTE_GRADIENT_TRILINEAR_SOBEL
 

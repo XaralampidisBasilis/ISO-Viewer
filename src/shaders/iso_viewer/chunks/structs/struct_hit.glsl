@@ -1,7 +1,8 @@
 #ifndef STRUCT_HIT
 #define STRUCT_HIT
 
-// struct to hold information about the current ray hit 
+// Solved crossing shared by shading, depth, capture, and diagnostics.
+// The position and distance use grid space. Gradient and Hessian use the shading metric.
 struct Hit 
 {
     bool  discarded;          

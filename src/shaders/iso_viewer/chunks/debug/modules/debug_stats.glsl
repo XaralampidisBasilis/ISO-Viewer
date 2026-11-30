@@ -1,3 +1,6 @@
+// Display per-ray counters using the active reference scale. Zero is black.
+// Values above the selected maximum enter the TurboBurn overflow range.
+
 int debug_count = 0;
 switch (u_debug.option - 900)
 {

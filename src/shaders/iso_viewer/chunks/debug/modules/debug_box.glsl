@@ -1,4 +1,4 @@
-// COMPUTE DEBUG 
+// Display the full-volume interval relative to camera-to-volume distance bounds.
 
 // entry distance
 vec4 debug_box_entry_distance = to_color(map(box.min_entry_distance, box.max_exit_distance, box.entry_distance));

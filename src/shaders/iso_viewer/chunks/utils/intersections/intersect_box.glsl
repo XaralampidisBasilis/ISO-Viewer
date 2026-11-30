@@ -12,6 +12,8 @@
 #include "../math/mmax"
 #endif
 
+// Intersect the three slab intervals. The caller tests entry < exit and clips
+// to the forward ray as needed.
 vec2 intersect_box(vec3 box_min, vec3 box_max, vec3 start, vec3 inv_dir) 
 {
     vec3 b_min = (box_min - start) * inv_dir;
@@ -21,6 +23,7 @@ vec2 intersect_box(vec3 box_min, vec3 box_max, vec3 start, vec3 inv_dir)
     return vec2(t_entry, t_exit);
 }
 
+// The masks retain all tied axes at an edge or corner.
 vec2 intersect_box(vec3 box_min, vec3 box_max, vec3 start, vec3 inv_dir, out ivec3 entry_step, out ivec3 exit_step)
 {
     vec3 b_min = (box_min - start) * inv_dir;

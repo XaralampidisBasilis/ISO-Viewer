@@ -7,7 +7,7 @@ mat4x3 bernstein_coeffs = matrixCompMult(quad_bernstein * residuals * cubic_bern
 // Collapse the Bernstein coefficient matrix into a coefficients vector by summing anti-diagonals
 sum_anti_diags(bernstein_coeffs, quintic.bernstein_coeffs);
 
-// Compute sign change in berstein coefficients
+// Screen by Bernstein coefficient signs before building the quintic power coefficients.
 if (sign_change(quintic.bernstein_coeffs))
 {
     // Compute quintic coefficient matrix and sum the anti diagonals

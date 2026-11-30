@@ -5,8 +5,8 @@
 #include "../unpack_uint5551"
 #endif
 
-// Samples the extended distance texture at given coordinates and octant.
-// Returns 3-component distance vector and sets occupancy flag.
+// Fetch one packed R16UI word from the ray's octant grid.
+// XYZ are per-axis extents in blocks. The low bit supplies occupancy.
 ivec3 sample_distance_extended_anisotropic(in ivec3 block_coords, in int octant, out bool occupied)
 {
     ivec3 texel = block_coords + ivec3(0,0,octant * u_volume.blocked_dimensions.z);

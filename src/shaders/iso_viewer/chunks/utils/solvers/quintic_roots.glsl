@@ -7,6 +7,8 @@ High-Performance Polynomial Solver Cem Yuksel (https://www.cemyuksel.com/researc
 cyPolynomial.h class (https://github.com/cemyuksel/cyCodeBase/blob/master/cyPolynomial.h),
 */
 
+// Refine quintic roots in the requested interval using derivative brackets.
+// The solver variants also use deflation to recover remaining roots.
 #ifndef QUINTIC_ROOTS
 #define QUINTIC_ROOTS
 

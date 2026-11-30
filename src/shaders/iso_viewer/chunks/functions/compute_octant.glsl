@@ -1,6 +1,7 @@
 #ifndef COMPUTE_OCTANT
 #define COMPUTE_OCTANT
 
+// Match the packed distance-map order. Nonnegative X, Y, Z set bits 0, 1, 2.
 int compute_octant(in vec3 d)
 {
     ivec3 b = ivec3(step(0.0, d));         

@@ -1,3 +1,6 @@
+// Cell DDA dispatch for polynomial intersection tests. The fine budget is per ray,
+// including when the block loop restarts the cell cursor.
+
 int max_cells = u_propagation.cells;
 
 #if SKIPPING_ENABLED == 1

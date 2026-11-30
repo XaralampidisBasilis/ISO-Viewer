@@ -1,3 +1,6 @@
+// Diagnostic modules map viewer option IDs to debug colors after surface shading.
+// The option ranges are also defined in DebugViews.js.
+
 #include "./modules/debug_ray" 
 #include "./modules/debug_cell"  
 #include "./modules/debug_trace"  

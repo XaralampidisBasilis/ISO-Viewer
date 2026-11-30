@@ -1,3 +1,5 @@
+// With skipping on, both trace spacing modes share this coarse loop.
+// Occupied blocks run either fixed steps or cell DDA followed by equal steps per cell.
 
 #include "../march_blocks/start_block"
 
@@ -19,6 +21,7 @@ for (int k = 0; k < MAX_GROUPS && max_blocks != 0; k++)
         continue;
     }
 
+    // Fine traversal owns only the candidate span up to the active ray limit.
     if (max_traces == 0) break;
     float trace_end = min(block.exit_distance, ray.end_distance);
     if (trace_end <= block.entry_distance) continue;
@@ -44,5 +47,6 @@ for (int k = 0; k < MAX_GROUPS && max_blocks != 0; k++)
 
     trace.terminated = trace.distance >= ray.end_distance;
     if (trace.intersected || trace.terminated) break;
+    // A partially sampled block stops here so the march cannot jump over unchecked samples.
     if (max_traces == 0 && trace.distance < trace_end) break;
 }

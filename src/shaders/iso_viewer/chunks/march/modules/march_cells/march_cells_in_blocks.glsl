@@ -1,3 +1,5 @@
+// Coarse-to-fine polynomial traversal. Test exact cell intervals inside candidate blocks.
+
 #include "../march_blocks/start_block"
 
 #if SKIPPING_STRATEGY == 0
@@ -18,10 +20,12 @@ for (int k = 0; k < MAX_GROUPS && max_blocks != 0; k++)
         continue;
     }
 
+    // The last affordable block can still run its fine tests.
     if (max_cells == 0) break;
     if (block.exit_distance <= block.entry_distance) continue;
 
     #include "./start_cell"
+    // The limit stops DDA after the cell covering it. The polynomial still spans the exact cell.
     float block_end = min(block.exit_distance, ray.end_distance);
 
     for (int i = 0; i < MAX_CELLS_IN_BLOCK && max_cells != 0; i++)

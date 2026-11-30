@@ -7,6 +7,8 @@ High-Performance Polynomial Solver Cem Yuksel (https://www.cemyuksel.com/researc
 cyPolynomial.h class (https://github.com/cemyuksel/cyCodeBase/blob/master/cyPolynomial.h),
 */
 
+// Candidate tests for ascending-power cubic coefficients on a bounded interval.
+// One path uses derivative roots to split monotone spans. The other samples sign changes.
 #ifndef CUBIC_HAS_ROOT
 #define CUBIC_HAS_ROOT
 

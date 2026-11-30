@@ -1,3 +1,5 @@
+// Select the gradient and Hessian used for shading. Analytic mode follows the
+// active interpolant. The Sobel and spline modes estimate filtered derivatives.
 
 #if GRADIENTS_METHOD == 0
 #if INTERPOLATION_METHOD == 0

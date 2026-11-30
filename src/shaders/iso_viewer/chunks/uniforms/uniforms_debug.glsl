@@ -1,6 +1,8 @@
 #ifndef UNIFORMS_DEBUG
 #define UNIFORMS_DEBUG
 
+// Diagnostic selector and display parameters supplied by the viewer.
+// counter_maximum overrides the reference scale when positive.
 struct UniformsDebug
 {
     int option;

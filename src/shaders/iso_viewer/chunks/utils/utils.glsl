@@ -1,3 +1,6 @@
+// Common shader utilities. The interpolant selects the polynomial solver family
+// so each variant assembles only its own root detection and refinement code.
+
 #include "./math/math"
 #include "./random/random"
 #include "./inclusions/inside_open"

@@ -1,6 +1,8 @@
 #ifndef STRUCT_QUINTIC
 #define STRUCT_QUINTIC
 
+// Csébfalvi tricubic residual along one cell segment. Each feature column pairs
+// with a local quadratic bias, giving a polynomial of degree at most five.
 struct Quintic 
 {
     vec4 residuals;

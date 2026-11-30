@@ -1,7 +1,7 @@
 #ifndef SAMPLE_DISTANCE_ANISOTROPIC
 #define SAMPLE_DISTANCE_ANISOTROPIC
 
-// Samples the anisotropic distance texture at given coordinates and octant.
+// Eight R8UI octant grids are stacked along texture Z. A zero radius marks a candidate.
 ivec3 sample_distance_anisotropic(in ivec3 block_coords, in int octant, out bool occupied)
 {        
     ivec3 texel = block_coords + ivec3(0,0,octant * u_volume.blocked_dimensions.z);

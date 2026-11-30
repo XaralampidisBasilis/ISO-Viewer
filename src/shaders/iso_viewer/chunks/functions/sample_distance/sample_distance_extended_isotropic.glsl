@@ -5,7 +5,8 @@
 #include "../unpack_uint5551"
 #endif
 
-// Samples the isotropic distance texture at given integer coordinates.
+// The RG16UI words hold negative and positive XYZ extents in blocks.
+// The low bit of the negative word supplies occupancy.
 void sample_distance_extended_isotropic(in ivec3 block_coords, out bool occupied, out ivec3 min_distances, out ivec3 max_distances)
 {
 #if DEBUG_ENABLED == 1

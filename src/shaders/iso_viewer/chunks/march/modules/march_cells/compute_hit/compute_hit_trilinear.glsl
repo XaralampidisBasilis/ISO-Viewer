@@ -1,5 +1,5 @@
 
-// Compute cubic polynomial roots in [0, 1]
+// Solve the trilinear residual in cell-local t and take the first root.
 #if VARIATION_METHOD == 1
 cubic_roots(cubic.roots, cubic.coeffs, 0.0, 1.0);
 
@@ -9,7 +9,7 @@ cubic_roots_deflate(cubic.roots, cubic.coeffs, 0.0, 1.0);
 
 cubic.root = mmin(cubic.roots);
 
-// Compute derivative at root
+// Convert dF/dt to the derivative along the ray in grid-space distance.
 eval_poly(cubic.coeffs, cubic.root, hit.derivative);
 hit.derivative /= cell.span_distance;
 

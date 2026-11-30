@@ -1,5 +1,5 @@
-// Samples the base volume using standard trilinear interpolation.
-// Assumes texture uses linear filtering and normalized coordinates.
+// Sample intensity from alpha. Convert voxel-grid positions to normalized texture
+// coordinates for hardware linear filtering.
 #ifndef SAMPLE_VALUE_TRILINEAR
 #define SAMPLE_VALUE_TRILINEAR
 

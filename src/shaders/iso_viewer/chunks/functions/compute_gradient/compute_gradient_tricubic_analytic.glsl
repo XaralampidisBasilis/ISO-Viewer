@@ -10,9 +10,8 @@
 #endif
 
 /*
-    This function produces analytic gradients and curvatures directly from the 
-    interpolation function described in "Beyond Trilinear Interpolation: Higher Quality for Free".
-    There are some visible boundary artifacts between cells because gradients are C^0 piecewise continuous 
+    Differentiate the packed features and quadratic bias of the Csébfalvi interpolant.
+    Derivatives are evaluated within the selected cell. Curvature is computed by the caller.
 */
 vec3 compute_gradient(in vec3 p)
 {

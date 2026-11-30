@@ -1,13 +1,13 @@
 
 #include "../update_cubic"
 
-// compute berstein coefficients from samples
+// Test Bernstein coefficient signs before reconstructing the power basis.
 cubic.bernstein_coeffs = cubic.residuals * cubic_bernstein;
 
-// If bernstein check allows roots, check analytically
+// A surviving candidate still needs a sampled or monotone-interval crossing test.
 if (sign_change(cubic.bernstein_coeffs))
 {
-    // from the sampled intensities we can compute the trilinear interpolation cubic polynomial coefficients
+    // Convert to the power basis expected by the root tests.
     cubic.coeffs = cubic.residuals * cubic_inv_vander;
 
     // check cubic intersection and sign crossings for degenerate cases

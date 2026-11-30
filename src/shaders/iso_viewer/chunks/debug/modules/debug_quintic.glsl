@@ -1,5 +1,5 @@
 
-// COMPUTE DEBUG
+// Show the final cell's quintic coefficients and roots using the cell-local parameter.
 
 // root
 vec4 debug_quintic_root = to_color(quintic.root);

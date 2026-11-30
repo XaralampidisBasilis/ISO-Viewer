@@ -1,6 +1,7 @@
 #ifndef STRUCT_CUBIC
 #define STRUCT_CUBIC
 
+// Trilinear residual restricted to one ray segment, with t in [0, 1].
 struct Cubic 
 {
     vec4  residuals;

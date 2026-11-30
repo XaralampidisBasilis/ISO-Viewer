@@ -1,6 +1,6 @@
 // Source: https://learnwebgl.brown37.net/09_lights/lights_combined.html
 
-// The light and the eye share the camera position.
+// Camera-aligned lighting. Compare the view vector and normal in the same spacing metric.
 vec3 view_direction = normalize((camera.position - hit.position) * u_volume.spacing_normalized);
 float view_angle = dot(view_direction, hit.normal);
 

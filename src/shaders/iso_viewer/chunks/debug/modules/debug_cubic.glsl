@@ -1,5 +1,5 @@
 
-// COMPUTE DEBUG
+// Show the final cell's cubic coefficients and roots using the cell-local parameter.
 
 // root
 vec4 debug_cubic_root = to_color(cubic.root);

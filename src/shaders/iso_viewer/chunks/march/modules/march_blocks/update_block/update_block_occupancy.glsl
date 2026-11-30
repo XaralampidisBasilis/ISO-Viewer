@@ -1,5 +1,5 @@
 
-// compute occupancy
+// The occupancy-only path visits one block at a time and keeps a face-distance cache.
 block.occupied = sample_occupancy(block.coords);
 block.skip_coords = ivec3(1);
 
@@ -15,7 +15,7 @@ block.max_position = vec3((block.max_coords + 1) * u_volume.block_size) - 0.5;
 block.entry_distance = block.exit_distance;
 block.entry_position = block.exit_position;
 
-// compute exit from cell ray intersection 
+// Intersect the current block's far face, then advance the cache for the next block.
 block.exit_distance = intersectBlockFarDistances(block.coords, block_far_distances, block.exit_normal);
 block_far_distances = advanceBlockFarDistances(block_far_distances, block_step_distances, block.exit_distance, block.exit_normal);
 block.exit_position = camera.position + ray.direction * block.exit_distance;

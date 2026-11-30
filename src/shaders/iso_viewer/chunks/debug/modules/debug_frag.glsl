@@ -1,4 +1,4 @@
-// COMPUTE DEBUG 
+// Inspect the material, lighting terms, and final shaded color.
 
 
 // mapped color

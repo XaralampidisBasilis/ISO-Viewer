@@ -1,5 +1,6 @@
 
-// compute the intensity samples inside the cell from the intensity map texture
+// The trilinear residual restricted to a cell ray is cubic. Reuse the shared
+// entry residual and evaluate the other three samples, including the exit.
 cubic.residuals[0] = cubic.residuals[3];
 
 #pragma unroll

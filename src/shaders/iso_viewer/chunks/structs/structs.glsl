@@ -1,3 +1,6 @@
+// Per-fragment state shared by the main-scope shader chunks.
+// Polynomial storage follows the interpolant. Debug state follows the diagnostic variant.
+
 #include "./struct_camera"
 #include "./struct_frag"
 #include "./struct_box"

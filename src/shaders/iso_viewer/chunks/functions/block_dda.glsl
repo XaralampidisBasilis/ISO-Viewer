@@ -1,3 +1,6 @@
+// Grid-plane helpers for coarse skipping and occupancy rendering.
+// Face distances are measured from the camera along the unit grid-space ray.
+
 #ifndef BLOCK_DDA
 #define BLOCK_DDA
 

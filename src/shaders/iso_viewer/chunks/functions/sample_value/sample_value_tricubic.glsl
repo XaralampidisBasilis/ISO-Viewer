@@ -2,6 +2,8 @@
    Beyond Trilinear Interpolation: Higher Quality for Free
    https://dl.acm.org/doi/10.1145/3306346.3323032
 */
+// Apply the Csébfalvi quadratic correction to linearly filtered RGBA features.
+// Coordinates are in the voxel grid, with texel centers at i + 0.5.
 #ifndef SAMPLE_VALUE_TRICUBIC
 #define SAMPLE_VALUE_TRICUBIC
 

@@ -1,14 +1,14 @@
 #ifndef STRUCT_TRACE
 #define STRUCT_TRACE
 
-// struct to hold information about the current ray trace 
+// Consecutive trace samples in grid-space ray distance. A sign change gives a refinement bracket.
 struct Trace 
 {
-    bool  intersected;          // flag indicating if the trace intersected with the u_intensity_map
-    bool  terminated;           // flag indicating if the trace has reached out of u_intensity_map bounds
-    vec3  position;             // current position in 3d model coordinates
+    bool  intersected;          // The current and previous residuals straddle zero by the sign test.
+    bool  terminated;           // Traversal reached the ray limit.
+    vec3  position;             // Current sample in voxel-grid coordinates.
     float distance;             // current distance traveled from camera
-    float spacing;             // current distance traveled from camera
+    float spacing;             // Step length for the fixed-spacing variants.
     float residue;           
     float prev_distance;           
     float prev_residue;         

@@ -1,7 +1,7 @@
 
-// COMPUTE DEBUG
+// Inspect the last cell interval and the advanced cell cursor.
 
-// terminated
+// Cell accepted by the intersection test.
 vec4 debug_cell_intersected = to_color(cell.intersected);
 
 // terminated

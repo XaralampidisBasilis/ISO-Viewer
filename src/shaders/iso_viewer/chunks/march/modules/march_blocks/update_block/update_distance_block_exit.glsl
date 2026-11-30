@@ -1,3 +1,6 @@
+// Resolve the exit of the decoded skip box. The polynomial path maintains a
+// face cache for adjacent steps. Trace paths evaluate the box planes directly.
+
 bool single_block_step = all(equal(block.skip_coords, ivec3(1)));
 vec3 block_far_planes = blockBoundsToFarPlanes(block.min_position, block.max_position);
 

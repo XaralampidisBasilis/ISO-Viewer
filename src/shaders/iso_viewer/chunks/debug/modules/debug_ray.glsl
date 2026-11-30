@@ -1,4 +1,4 @@
-// COMPUTE DEBUG 
+// Inspect the active marching interval, direction, and octant.
 
 // discarded
 vec4 debug_ray_discarded = to_color(ray.discarded);

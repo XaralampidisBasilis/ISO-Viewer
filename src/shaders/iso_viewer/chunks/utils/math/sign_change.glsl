@@ -1,6 +1,8 @@
 #ifndef SIGN_CHANGE
 #define SIGN_CHANGE
 
+// Classify zero with the nonnegative values. A negative-to-zero interval
+// passes this test. Two zero endpoints do not.
 bool sign_change(float a, float b) 
 {
     return (a < 0.0) != (b < 0.0);

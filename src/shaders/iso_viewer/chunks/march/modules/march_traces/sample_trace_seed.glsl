@@ -1,3 +1,6 @@
+// Evaluate the first residual of a trace run. Capture records this sample even
+// though the trace budget counts only advancing steps.
+
 #if INTERPOLATION_METHOD == 0
 trace.residue = sample_residue_trilinear(trace.position);
 

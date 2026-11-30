@@ -6,7 +6,7 @@
 mat4x3 coeffs = quad_inv_vander * residuals * cubic_inv_vander;
 
 // Extract final quintic coefficients by summing the anti-diagonals of the matrix
-// Each anti-diagonal corresponds to a coefficient basis term
+// Products of t^i and t^j contribute to the same t^(i+j) term.
 sum_anti_diags(coeffs, quintic.coeffs);
 
 // Perform root detection in [0,1] by checking sign changes:

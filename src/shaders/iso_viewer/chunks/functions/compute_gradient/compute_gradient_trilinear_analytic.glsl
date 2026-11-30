@@ -1,3 +1,6 @@
+// Differentiate the trilinear interpolant inside the cell containing the hit.
+// The corner samples come from texel centers in grid space.
+
 #ifndef COMPUTE_GRADIENT_TRILINEAR_ANALYTIC
 #define COMPUTE_GRADIENT_TRILINEAR_ANALYTIC
 

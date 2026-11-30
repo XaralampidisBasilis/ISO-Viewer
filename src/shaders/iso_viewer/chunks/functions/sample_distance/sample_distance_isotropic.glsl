@@ -1,7 +1,7 @@
 #ifndef SAMPLE_DISTANCE_ISOTROPIC
 #define SAMPLE_DISTANCE_ISOTROPIC
 
-// Samples the isotropic distance texture at given integer coordinates.
+// The R8UI map stores a Chebyshev radius in blocks. Zero marks a candidate.
 ivec3 sample_distance_isotropic(in ivec3 block_coords, out bool occupied)
 {
 #if DEBUG_ENABLED == 1

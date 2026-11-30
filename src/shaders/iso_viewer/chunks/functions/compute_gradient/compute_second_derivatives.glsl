@@ -5,6 +5,8 @@
 #include "../sample_value/sample_value_trilinear"
 #endif
 
+// Return XX, YY, and ZZ second differences in grid units. The gradient variant
+// applies spacing when assembling the Hessian.
 vec3 compute_second_derivatives(in vec3 p)
 {
     #if INTERPOLATION_METHOD == 0
@@ -27,6 +29,7 @@ vec3 compute_second_derivatives(in vec3 p)
 
     #elif INTERPOLATION_METHOD == 1
 
+        // The interpolation map already stores these differences in RGB.
         return tricubic_features(p).xyz;
 
     #endif

@@ -1,4 +1,5 @@
-// Start the coarse traversal at the ray entry.
+// Seed the block cursor at the active ray entry. Grid-plane tests choose the
+// first block even when the reconstructed position rounds across a face.
 int max_blocks = u_propagation.blocks;
 block.exit_distance = ray.start_distance;
 block.exit_position = ray.start_position;

@@ -3,8 +3,8 @@
 
 struct Camera 
 {
-    vec3  position;       // position in model coordinates 
-    vec3  direction;      // normalized direction in model coordinates 
+    vec3  position;       // Eye point in voxel-grid coordinates.
+    vec3  direction;      // Unit camera-forward vector in the same grid.
 };
 
 Camera camera; // Global mutable struct

@@ -1,10 +1,11 @@
 #ifndef STRUCT_FRAG
 #define STRUCT_FRAG
 
+// Material and lighting terms retained for the fragment diagnostics.
 struct Frag 
 {
-    float depth;             // depth traveled from camera in NDC space
-    vec3  position;          // position in NDC space
+    float depth;             // Reserved. The depth-writing pass calculates gl_FragDepth directly.
+    vec3  position;          // Reserved. Shading reads the solved hit position.
     vec3  color_material;      // color mapped from the selected isovalue
     vec3  color_ambient;
     vec3  color_diffuse;

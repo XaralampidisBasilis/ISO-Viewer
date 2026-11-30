@@ -12,6 +12,7 @@
 #include "../math/mmin"
 #endif
 
+// Evaluate only the far slab bound for a caller that already has the entry.
 float intersect_box_exit(vec3 box_min, vec3 box_max, vec3 start, vec3 inv_dir) 
 {
     vec3 b_min = (box_min - start) * inv_dir;

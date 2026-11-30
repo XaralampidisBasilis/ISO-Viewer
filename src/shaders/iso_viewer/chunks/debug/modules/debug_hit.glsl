@@ -1,4 +1,4 @@
-// COMPUTE DEBUG 
+// Show hit validity and differential geometry after refinement.
 
 // discarded
 vec4 debug_hit_discarded = to_color(hit.discarded);

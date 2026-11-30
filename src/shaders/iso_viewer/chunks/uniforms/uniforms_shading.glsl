@@ -1,6 +1,7 @@
 #ifndef UNIFORMS_SHADING
 #define UNIFORMS_SHADING
 
+// Surface material and modulation weights. The colormap is sampled at the selected isovalue.
 struct UniformsShading
 {
     int   colormap;

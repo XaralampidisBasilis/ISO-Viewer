@@ -1,3 +1,4 @@
+// Fixed-spacing traces without block skipping. Advance on one ray-phased lattice.
 
 #include "./start_trace"
 

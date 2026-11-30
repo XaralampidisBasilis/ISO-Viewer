@@ -1,6 +1,6 @@
 
 
-// COMPUTE DEBUG
+// Inspect the coarse cursor and the region crossed by the last block step.
 
 // skip distance
 vec4 debug_block_skip_coords = to_color(vec3(block.skip_coords) / 31.0);

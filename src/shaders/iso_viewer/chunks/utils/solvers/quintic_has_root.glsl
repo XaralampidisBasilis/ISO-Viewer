@@ -7,6 +7,8 @@ High-Performance Polynomial Solver Cem Yuksel (https://www.cemyuksel.com/researc
 cyPolynomial.h class (https://github.com/cemyuksel/cyCodeBase/blob/master/cyPolynomial.h),
 */
 
+// Candidate tests for the cell-local quintic. Use sampled sign changes or
+// derivative-based subdivision before committing to root refinement.
 #ifndef QUINTIC_HAS_ROOT
 #define QUINTIC_HAS_ROOT
 

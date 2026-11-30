@@ -1,3 +1,5 @@
+// Reset the mutable per-fragment state before a surface or capture ray starts.
+
 set_camera();
 set_box();
 set_ray();

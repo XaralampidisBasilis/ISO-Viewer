@@ -1,5 +1,5 @@
 
-// Compute quintic polynomial roots in [0, 1]
+// Solve the Csébfalvi tricubic residual in cell-local t and take the first root.
 #if VARIATION_METHOD == 1
 quintic_roots(quintic.roots, quintic.coeffs, 0.0, 1.0);
 
@@ -15,7 +15,7 @@ quintic_roots_deflate_cubic(quintic.roots, quintic.coeffs, 0.0, 1.0);
 
 quintic.root = mmin(quintic.roots);
 
-// Compute derivative at root
+// Convert dF/dt to the derivative along the ray in grid-space distance.
 eval_poly(quintic.coeffs, quintic.root, hit.derivative);
 hit.derivative /= cell.span_distance;
 

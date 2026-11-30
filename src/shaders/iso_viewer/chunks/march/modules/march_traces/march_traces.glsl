@@ -1,3 +1,6 @@
+// Trace marcher dispatch. Skipping selects a block loop. TRACE_SPACING selects
+// fixed ray steps or equal subdivisions of each visited cell segment.
+
 int max_traces = u_propagation.traces;
 
 #if TRACE_SPACING == 1

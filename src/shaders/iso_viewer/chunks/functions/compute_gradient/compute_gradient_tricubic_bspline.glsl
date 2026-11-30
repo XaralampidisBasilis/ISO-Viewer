@@ -5,6 +5,8 @@ Efficient GPU-Based Texture Interpolation using Uniofm B-Splines
 GPU Gems 2, Chapter 20. Fast Third-Order Texture Filtering 
 (https://developer.nvidia.com/gpugems/gpugems2/part-iii-high-quality-rendering/chapter-20-fast-third-order-texture-filtering),
 */
+// Evaluate separable cubic B-spline derivatives using paired filtered samples.
+// The output gradient and Hessian are scaled by the shading spacing metric.
 #ifndef COMPUTE_GRADIENT_TRICUBIC_BSPLINE
 #define COMPUTE_GRADIENT_TRICUBIC_BSPLINE
 

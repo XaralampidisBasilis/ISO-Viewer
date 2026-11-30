@@ -2,6 +2,8 @@
 #define STRUCT_CELL
 
 
+// Exact cell interval for polynomial reconstruction. coords advances to the next cell
+// while entry_position and exit_position still describe the cell under test.
 struct Cell 
 {
     bool  intersected;

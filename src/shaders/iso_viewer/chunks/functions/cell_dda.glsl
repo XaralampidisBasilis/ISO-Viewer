@@ -1,3 +1,5 @@
+// Cell-plane DDA shared by the polynomial and cell-aligned trace marchers.
+
 #ifndef CELL_DDA
 #define CELL_DDA
 

@@ -1,18 +1,19 @@
 #ifndef STRUCT_RAY
 #define STRUCT_RAY
 
+// The active interval is measured along a unit direction from camera.position in grid space.
 struct Ray 
 {
     bool  discarded;       // flag indicating if the ray has been discarded
-    vec3  direction;       // direction vector for each step along the ray
-    vec3  inv_direction;   // inverse of the direction vector
-    float spacing;         // fixed step distance for each ray 
+    vec3  direction;       // Unit direction in voxel-grid space.
+    vec3  inv_direction;   // Reciprocal per axis. Parallel axes have infinite reciprocals.
+    float spacing;         // Reference cell spacing before subdivision into fixed trace steps.
     ivec3 signs;           // the sign of the direction vector
     int   octant;          // the group index of the ray direction vector for 8 octant groups
     float start_distance;  // starting distance along the current ray from origin for ray march  
-    vec3  start_position;  // starting position of the current ray in 3d model coordinates for ray march
+    vec3  start_position;  // Grid-space position at start_distance.
     float end_distance;    // ending distance along the current ray from origin for ray march
-    vec3  end_position;    // ending position of the current ray in 3d model coordinates for ray march
+    vec3  end_position;    // Grid-space position at end_distance.
     float span_distance;   // total distance that can be covered by the current ray for ray march
 };
 

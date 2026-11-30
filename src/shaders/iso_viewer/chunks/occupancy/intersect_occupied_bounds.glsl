@@ -1,3 +1,6 @@
+// Clip the occupancy passes to the occupied bounds, independently of surface clipping.
+// Entry and exit masks identify the axes whose planes bound the visible interval.
+
 vec2 intersectOccupiedBounds(out ivec3 entry_step, out ivec3 exit_step)
 {
     entry_step = ivec3(0);

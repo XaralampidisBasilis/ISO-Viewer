@@ -4,6 +4,8 @@
 #ifndef COMPUTE_CURVATURES
 #define COMPUTE_CURVATURES
 
+// Restrict the Hessian to the tangent plane and divide by gradient magnitude.
+// The two eigenvalues are principal curvatures, ordered from smaller to larger.
 vec2 compute_curvatures(in vec3 gradient, in mat3 hessian)
 {
     vec3 n = normalize(gradient);

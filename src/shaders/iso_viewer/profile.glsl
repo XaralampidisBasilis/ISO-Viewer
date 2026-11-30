@@ -1,7 +1,11 @@
+// Offscreen intensity profile pass. Return one scalar interpolant sample per pixel.
+
 precision highp float;
 precision highp int;
 
 out vec4 fragColor;
+
+// Grid-space positions spanning the full volume intersection and the exact hit.
 uniform vec3 u_profile_start;
 uniform vec3 u_profile_end;
 uniform vec3 u_profile_hit;
@@ -13,6 +17,8 @@ uniform float u_profile_steps;
 
 void main()
 {
+    // u_profile_steps counts intervals. The last curve sample is at that index.
+    // The following pixel evaluates the hit directly, outside the regular sample grid.
     float index = gl_FragCoord.x - 0.5;
     vec3 position = index > u_profile_steps
         ? u_profile_hit

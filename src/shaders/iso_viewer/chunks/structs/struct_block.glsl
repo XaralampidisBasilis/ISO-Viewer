@@ -1,7 +1,8 @@
 #ifndef STRUCT_BLOCK
 #define STRUCT_BLOCK
 
-// struct to hold the current occumap parameters
+// Coarse traversal state. current_coords identifies the classified block while coords advances.
+// Bounds describe the region crossed by that step, which can span multiple empty blocks.
 struct Block
 {
     bool  occupied;

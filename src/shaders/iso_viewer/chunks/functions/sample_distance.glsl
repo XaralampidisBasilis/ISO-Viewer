@@ -1,3 +1,4 @@
+// Bind the decoder that matches the host's selected integer skip texture.
 
 #if SKIPPING_ENABLED == 1
 #if SKIPPING_METHOD == 0

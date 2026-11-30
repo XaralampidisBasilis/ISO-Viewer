@@ -1,3 +1,6 @@
+// Route host colormap IDs to scalar color ramps and surface tints.
+// Keep the IDs aligned with the colormap choices in Configs.js.
+
 #ifndef COLORMAP
 #define COLORMAP
 

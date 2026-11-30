@@ -1,6 +1,7 @@
 #ifndef SUM_ANTI_DIAGS
 #define SUM_ANTI_DIAGS
 
+// Accumulate products with the same combined degree, i + j.
 // mat2: 2x2 → 3 anti-diagonals
 void sum_anti_diags(in mat2 M, out vec3 v)
 {
@@ -69,7 +70,7 @@ void sum_anti_diags(in mat4x2 M, out float v[5])
     v[4] = M[3][1];            // i + j = 4
 }
 
-// mat3x4: 3 cols, 4 rows → 5 anti-diagonals
+// mat3x4: 3 cols, 4 rows → 6 anti-diagonals
 void sum_anti_diags(in mat3x4 M, out float v[6]) 
 {
     v[0] = M[0][0];                      // i + j = 0 

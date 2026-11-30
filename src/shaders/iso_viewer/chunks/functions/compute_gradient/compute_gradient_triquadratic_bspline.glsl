@@ -7,6 +7,8 @@ Derivatives at the Cost of One Additional Texture Fetch
 GPU Gems 2, Chapter 20. Fast Third-Order Texture Filtering 
 (https://developer.nvidia.com/gpugems/gpugems2/part-iii-high-quality-rendering/chapter-20-fast-third-order-texture-filtering),
 */
+// Evaluate separable quadratic B-spline derivatives using filtered texture samples.
+// Scale the gradient and Hessian by the shading metric before curvature evaluation.
 #ifndef COMPUTE_GRADIENT_TRIQUADRATIC_BSPLINE
 #define COMPUTE_GRADIENT_TRIQUADRATIC_BSPLINE
 

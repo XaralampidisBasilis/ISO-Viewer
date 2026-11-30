@@ -1,10 +1,10 @@
 
 #include "../update_cubic"
 
-// from the sampled intensities we can compute the trilinear interpolation cubic polynomial coefficients
+// Recover the cubic in normalized cell distance from its four residual samples.
 cubic.coeffs = cubic.residuals * cubic_inv_vander;
 
-// check cubic intersection and sign crossings for degenerate cases
+// The existing samples can supply a crossing before the polynomial test runs.
 #if INTERSECTION_TEST == 0
 cell.intersected = sign_change(cubic.residuals) || cubic_has_root(cubic.coeffs, 0.0, 1.0);
 

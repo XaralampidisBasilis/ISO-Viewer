@@ -1,3 +1,4 @@
+// Solve the selected cell polynomial after the traversal reports an intersection.
 
 #if INTERPOLATION_METHOD == 0
 #include "./compute_hit/compute_hit_trilinear"

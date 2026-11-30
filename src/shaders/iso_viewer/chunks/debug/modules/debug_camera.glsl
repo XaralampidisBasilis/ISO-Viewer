@@ -1,4 +1,4 @@
-// COMPUTE DEBUG
+// Encode grid-space camera direction and position as display colors.
 
 // direction
 vec4 debug_camera_direction = to_color(camera.direction * 0.5 + 0.5);

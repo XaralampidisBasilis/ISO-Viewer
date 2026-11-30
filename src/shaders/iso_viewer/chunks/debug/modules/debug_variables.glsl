@@ -1,3 +1,4 @@
+// Custom diagnostic slots. The active assignments visualize the volume entry position.
 
 
 debug.variable0 = to_color(turbo(box.entry_position.x / float(u_volume.dimensions.x)));

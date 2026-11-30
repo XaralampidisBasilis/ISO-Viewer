@@ -11,6 +11,8 @@ Shadertoy Cubic Equation Solver II (https://www.shadertoy.com/view/7tBGzK),
 Shadertoy Quartic Reflections https://www.shadertoy.com/view/flBfzm,
 */
 
+// Refine roots of the cell-local cubic. Bracketed Newton steps fall back to
+// bisection when the proposed step leaves its interval.
 #ifndef CUBIC_ROOTS
 #define CUBIC_ROOTS
 
