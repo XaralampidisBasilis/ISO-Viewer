@@ -9,6 +9,7 @@ export default class RayInspectionResults
         this.elements = elements
         this.panel = elements['ray-results']
         this.swatches = this.panel.querySelectorAll('[data-ray-swatch]')
+        this.setColors(defaultRayColors)
     }
 
     setExpanded(expanded)
@@ -26,51 +27,42 @@ export default class RayInspectionResults
     showRay(ray)
     {
         this.elements['ray-hit-cell-note'].hidden = !ray.hitOutsideCandidateBlocks
-        const description = [
-            'Full traversal',
-            ray.uniformStepping
-                ? (ray.cellAlignedTraces ? 'Cell samples' : 'Ray samples')
-                : 'Cell roots',
-            ray.interpolation,
-            `Isovalue ${ray.isovalue.toFixed(3)}`,
-            ray.skippingEnabled ? `${ray.skipMethod}, ${ray.blockSize} cells per side` : 'Skipping off',
-            ray.clippingEnabled ? 'Clipping on' : 'Clipping off',
-        ]
-        this.elements['ray-capture-settings'].textContent = description.join(' · ')
         this.showSummary(ray)
 
-        const missedBounds = ray.hitState < 0
-        let outcome
-        if (missedBounds)
-            outcome = ray.volumeExit > ray.volumeEntry ? 'Ray misses the clipped bounds.' : 'Ray misses the volume.'
-        else
-            outcome = ray.hitState === 1
-                ? `First hit at ${ray.hitDistance.toFixed(2)} mm` : 'Exited bounds without a hit'
-        this.elements['ray-outcome'].textContent = outcome
-        return missedBounds ? outcome + ' Select another ray.' : ''
+        if (ray.hitState < 0)
+        {
+            const outcome = ray.volumeExit > ray.volumeEntry ? 'Ray misses the clipped bounds.' : 'Ray misses the volume.'
+            return outcome + ' Select another ray.'
+        }
+        return ray.hitState === 0 ? 'Exited bounds without a hit.' : ''
     }
 
     showSummary(ray)
     {
-        const { volumeFetches, occupancyFetches, distanceFetches } = ray.stats
+        const { blockVisits, emptyBlockVisits, cellVisits, bernsteinRejections,
+            volumeFetches, occupancyFetches, distanceFetches } = ray.stats
+        const dda = !ray.uniformStepping
+        const skipFetches = occupancyFetches + distanceFetches
         const values = {
-            'ray-skipped-regions': ray.skippedCount,
-            'ray-occupied-blocks': ray.uniqueBlocks.length,
-            'ray-cells': ray.uniqueTestedCells.length,
-            'ray-rejected-cells': ray.uniqueRejectedCells.length,
-            'ray-traces': ray.traceSamples.length,
-            'ray-fetches': volumeFetches + occupancyFetches + distanceFetches,
+            'ray-visited-blocks': ray.skippingEnabled ? blockVisits : null,
+            'ray-empty-blocks': ray.skippingEnabled ? emptyBlockVisits : null,
+            'ray-occupied-blocks': ray.skippingEnabled ? blockVisits - emptyBlockVisits : null,
+            'ray-visited-cells': ray.usesCells ? cellVisits : null,
+            'ray-cells': dda ? cellVisits - bernsteinRejections : null,
+            'ray-rejected-cells': dda && ray.bernsteinEnabled ? bernsteinRejections : null,
+            'ray-traces': ray.uniformStepping ? ray.traceSamples.length : null,
+            'ray-fetches': volumeFetches + skipFetches,
+            'ray-volume-fetches': volumeFetches,
+            'ray-skip-fetches': ray.skippingEnabled ? skipFetches : null,
         }
-        for (const [id, value] of Object.entries(values)) this.elements[id].textContent = value.toLocaleString()
+        for (const [id, value] of Object.entries(values)) this.elements[id].textContent = value?.toLocaleString() ?? ''
     }
 
     setColors(colors)
     {
         for (const swatch of this.swatches)
         {
-            const key = swatch.dataset.raySwatch
-            // The default swatches use tones tuned for the light results panel.
-            swatch.style.setProperty('--ray-swatch', colors[key] === defaultRayColors[key] ? '' : colors[key])
+            swatch.style.setProperty('--ray-swatch', colors[swatch.dataset.raySwatch])
         }
     }
 
@@ -78,6 +70,7 @@ export default class RayInspectionResults
     {
         const canvas = this.elements['ray-profile']
         drawRayProfile(canvas, profile, ray, spans, colors)
+        this.elements['ray-profile-end'].textContent = profile.length.toFixed(2)
 
         const kinds = new Set(spans.map(({ kind }) => kind))
         const shading = [
@@ -86,7 +79,7 @@ export default class RayInspectionResults
             kinds.has('tested') ? ' Shading marks tested cell intervals.' : '',
         ].join('')
         const hit = ray.hitState === 1
-            ? ` A point with a white ring marks the first hit at ${ray.hitDistance.toFixed(2)} mm with value ${profile.hitValue.toFixed(6)}.`
+            ? ` A point with a charcoal outline marks the first hit at ${ray.hitDistance.toFixed(2)} mm with value ${profile.hitValue.toFixed(6)}.`
             : ' No surface hit.'
         canvas.setAttribute('aria-label',
             `Normalized intensity from volume entry to exit. Isovalue ${ray.isovalue.toFixed(3)}.${shading}${hit}`)

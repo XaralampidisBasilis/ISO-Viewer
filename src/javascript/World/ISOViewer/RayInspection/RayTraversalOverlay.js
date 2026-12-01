@@ -14,13 +14,6 @@ const captureDefines = [
     'VARIATION_METHOD', 'MAX_CELLS', 'MAX_BLOCKS', 'MAX_CELLS_IN_BLOCK', 'MAX_TRACES',
     'MAX_TRACES_IN_BLOCK', 'MAX_GROUPS', 'MAX_BLOCKS_IN_GROUP',
 ]
-const fillOutlines = {
-    candidateBlockFill: 'candidateBlocks',
-    testedCellFill: 'testedCells',
-    rejectedCellFill: 'rejectedCells',
-    skipRegionFill: 'skipRegions',
-    skipStartBlockFill: 'skipStartBlocks',
-}
 
 /** Coordinates ray selection, capture, and display for the inspector. */
 export default class RayTraversalOverlay
@@ -40,23 +33,21 @@ export default class RayTraversalOverlay
         this.elements = experience.gui.elements
         this.results = new RayInspectionResults(this.elements)
         this.gpu = new RayInspectionGpu(viewer, experience)
-        this.layerControls = Array.from(this.panel.querySelectorAll('[data-ray-layer]'))
+        this.displayControls = Array.from(this.panel.querySelectorAll('[data-ray-option]'))
         this.colorControls = Array.from(this.panel.querySelectorAll('[data-ray-color]'))
         this.colors = { ...defaultRayColors }
         this.syncColorControls()
-        this.preferences = { uniformCandidateBlocks: true, occupancySkipBlocks: true }
-        const viewportLayers = []
-        for (const input of this.layerControls)
-        {
-            const layer = input.dataset.rayLayer
-            this.preferences[layer] = layer !== 'skipStartBlocks'
-            viewportLayers.push(layer)
+        this.preferences = {
+            blockSkipping: true,
+            cellTraversal: true,
+            traceSampling: true,
+            fills: true,
+            crossings: true,
+            skipStartBlocks: false,
+            highlightRejections: false,
         }
 
-        this.scene = new RayInspectionScene(viewer.mesh, [
-            ...viewportLayers, 'clippingBounds', 'skipCrossings', 'skipBlockCrossings',
-            'coincidentSkipBlocks', 'coincidentSkipBlockFill', 'bounds', 'hit', 'hitLabel', 'labels',
-        ], this.colors)
+        this.scene = new RayInspectionScene(viewer.mesh, this.colors)
 
         this.bindControls()
     }
@@ -90,14 +81,12 @@ export default class RayTraversalOverlay
                 return
             }
 
-            const layer = target.dataset.rayLayer
-            if (!layer) return
+            const option = target.dataset.rayOption
+            if (!option) return
 
-            const previousTestedCells = this.preferences.testedCells
-            this.preferences[this.preferenceKey(layer)] = target.checked
+            this.preferences[option] = target.checked
             this.syncLayers()
-            if (this.profile && previousTestedCells !== this.preferences.testedCells)
-                this.showProfile()
+            if (option === 'cellTraversal' && this.profile) this.showProfile()
             this.experience.invalidate()
         }, options)
         canvas.addEventListener('pointerdown', event =>
@@ -218,59 +207,49 @@ export default class RayTraversalOverlay
         this.syncLayers()
     }
 
-    preferenceKey(layer)
-    {
-        const { MARCHING_METHOD, TRACE_SPACING, SKIPPING_METHOD } = this.viewer.material.defines
-        if (layer === 'skipStartBlocks' && SKIPPING_METHOD === 0) return 'occupancySkipBlocks'
-        return layer === 'candidateBlocks' && MARCHING_METHOD === 1 && TRACE_SPACING === 0
-            ? 'uniformCandidateBlocks' : layer
-    }
-
-    layerAvailable(layer)
-    {
-        const { MARCHING_METHOD, TRACE_SPACING, SKIPPING_ENABLED, BERNSTEIN_ENABLED } = this.viewer.material.defines
-        const outline = fillOutlines[layer] ?? layer
-        if (['candidateBlocks', 'skipRegions', 'skipStartBlocks', 'blockCrossings'].includes(outline)) return SKIPPING_ENABLED === 1
-        if (outline === 'testedCells' || layer === 'cellCrossings') return MARCHING_METHOD === 0 || TRACE_SPACING === 1
-        if (outline === 'rejectedCells') return MARCHING_METHOD === 0 && BERNSTEIN_ENABLED === 1
-        if (layer === 'traceSamples') return MARCHING_METHOD === 1
-        return true
-    }
-
     syncLayers()
     {
         const { configs } = this.experience
         const { layers } = this.scene
-        const occupancy = this.viewer.material.defines.SKIPPING_METHOD === 0
-        const candidateBlocks = this.preferences[this.preferenceKey('candidateBlocks')]
-        const skipRegions = this.layerAvailable('skipRegions') && this.preferences.skipRegions
-        const skipBlocks = this.layerAvailable('skipStartBlocks') && this.preferences[this.preferenceKey('skipStartBlocks')]
-        for (const input of this.layerControls)
+        const { MARCHING_METHOD, TRACE_SPACING, SKIPPING_ENABLED, SKIPPING_METHOD, BERNSTEIN_ENABLED } = this.viewer.material.defines
+        const dda = MARCHING_METHOD === 0
+        const hasBlocks = SKIPPING_ENABLED === 1
+        const hasCells = dda || TRACE_SPACING === 1
+        const hasStartBlocks = hasBlocks && SKIPPING_METHOD !== 0
+        const blocks = hasBlocks && this.preferences.blockSkipping
+        const cells = hasCells && this.preferences.cellTraversal
+        const clippingBounds = configs.boundingBoxEnabled || configs.boundingBoxVisible
+        const available = {
+            blockSkipping: hasBlocks,
+            cellTraversal: hasCells,
+            traceSampling: MARCHING_METHOD === 1,
+            fills: blocks || cells,
+            crossings: hasBlocks || hasCells || clippingBounds,
+            skipStartBlocks: hasStartBlocks,
+            highlightRejections: dda && BERNSTEIN_ENABLED === 1,
+        }
+        for (const input of this.displayControls)
         {
-            const layer = input.dataset.rayLayer
-            const available = this.layerAvailable(layer)
-            const outline = fillOutlines[layer]
-            let enabled = available
-            if (outline) enabled &&= this.preferences[this.preferenceKey(outline)]
-            else if (layer === 'blockCrossings') enabled &&= candidateBlocks || skipRegions || skipBlocks
-            else if (layer === 'cellCrossings') enabled &&= this.preferences.testedCells
-
-            input.checked = available && this.preferences[this.preferenceKey(layer)]
-            input.disabled = !enabled
-            layers[layer].visible = enabled && input.checked
+            const option = input.dataset.rayOption
+            input.checked = this.preferences[option]
+            input.disabled = !available[option]
         }
 
-        const blockCrossings = this.layerAvailable('blockCrossings') && this.preferences.blockCrossings
-        layers.blockCrossings.visible = blockCrossings && candidateBlocks
-        layers.skipCrossings.visible = blockCrossings && skipRegions
-        layers.skipBlockCrossings.visible = blockCrossings && skipBlocks && (!occupancy || !skipRegions)
-
-        // Prefer the region appearance where a skipped region and its block coincide.
-        layers.coincidentSkipBlocks.visible = skipBlocks && !skipRegions
-        layers.coincidentSkipBlockFill.visible =
-            skipBlocks && this.preferences.skipStartBlockFill && !layers.skipRegionFill.visible
-
-        layers.clippingBounds.visible = configs.boundingBoxEnabled || configs.boundingBoxVisible
+        const starts = available.skipStartBlocks && this.preferences.skipStartBlocks
+        const startWireframes = blocks && starts
+        const { fills, crossings } = this.preferences
+        layers.skipRegions.visible = layers.candidateBlocks.visible = blocks
+        layers.skipRegionFill.visible = layers.candidateBlockFill.visible = fills && blocks
+        layers.skipStartBlocks.visible = startWireframes
+        layers.skipStartBlockFill.visible = fills && startWireframes
+        layers.testedCells.visible = layers.rejectedCells.visible = cells
+        layers.testedCellFill.visible = layers.rejectedCellFill.visible = fills && cells
+        layers.blockCrossings.visible = layers.skipCrossings.visible = crossings && hasBlocks
+        layers.skipBlockCrossings.visible = crossings && starts
+        layers.cellCrossings.visible = crossings && hasCells
+        layers.clippingBounds.visible = crossings && clippingBounds
+        layers.traceSamples.visible = available.traceSampling && this.preferences.traceSampling
+        this.scene.styleHighlights(starts, available.highlightRejections && this.preferences.highlightRejections)
         this.results.syncVisibility({
             visible: configs.rayInspectionVisible && Boolean(this.captureResult),
             profile: Boolean(this.profile),
@@ -307,12 +286,9 @@ export default class RayTraversalOverlay
         const cellAlignedTraces = defines.TRACE_SPACING === 1
         const settings = {
             uniformStepping: defines.MARCHING_METHOD === 1,
-            cellAlignedTraces,
             usesCells: defines.MARCHING_METHOD === 0 || cellAlignedTraces,
+            bernsteinEnabled: defines.BERNSTEIN_ENABLED === 1,
             skippingEnabled: defines.SKIPPING_ENABLED === 1,
-            clippingEnabled: defines.BBOX_ENABLED === 1,
-            skipMethod: this.elements.settings.querySelector('[data-config="skippingMethod"]').options[defines.SKIPPING_METHOD].text,
-            interpolation: this.elements.settings.querySelector('[data-config="interpolationMethod"]').options[defines.INTERPOLATION_METHOD].text,
             blockSize: uniforms.u_volume.value.block_size,
             isovalue: uniforms.u_volume.value.isovalue,
         }
@@ -343,7 +319,7 @@ export default class RayTraversalOverlay
     showProfile()
     {
         const ray = this.captureResult
-        const spans = this.preferences.testedCells ? ray.spans : ray.coarseSpans
+        const spans = this.preferences.cellTraversal ? ray.spans : ray.coarseSpans
         this.results.showProfile(ray, this.profile, spans, this.colors)
     }
 
@@ -361,6 +337,7 @@ export default class RayTraversalOverlay
             // Reuse the frozen capture and profile. A palette change only redraws the display.
             this.scene.clear()
             this.scene.draw(ray, this.experience.computes.volumeMap.dimensions)
+            this.syncLayers()
             if (this.profile) this.showProfile()
             this.experience.invalidate()
         }

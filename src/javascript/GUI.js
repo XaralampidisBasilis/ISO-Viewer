@@ -457,7 +457,7 @@ export default class GUI
     connect(experience)
     {
         this.experience = experience
-        const { configs, camera, renderer, stats } = experience
+        const { configs, camera, renderer } = experience
         this.setupPropagation()
         this.counterLegend = new TraversalLegend(this.elements, renderer.instance, this.listeners.signal, () => experience.invalidate())
         this.listen(this.elements['capture-view'], 'click', async () =>
@@ -542,12 +542,7 @@ export default class GUI
                 configs.set(key, visible)
                 if (visible && key === 'occupancyWireframeVisible') this.setDiagnosticView(0)
             })
-        this.listen(this.elements['fps-toggle'], 'click', () => stats.setActive(!stats.active))
-        this.listen(this.elements['render-details'], 'toggle', event =>
-        {
-            if (!event.target.open) stats.setActive(false)
-        })
-        stats.on('change', () => this.updateFps())
+        this.setupRenderingDetails()
         renderer.on('resize.gui', () => this.updateViewSize())
 
         for (const button of this.qualityButtons)
@@ -577,7 +572,6 @@ export default class GUI
         }
 
         this.updateNavigationHelp()
-        this.updateFps()
         this.updateViewSize()
         this.sync()
     }
@@ -633,11 +627,30 @@ export default class GUI
         this.updatePolynomialDebug()
     }
 
-    updateFps()
+    setupRenderingDetails()
     {
-        const { active, fps } = this.experience.stats
-        this.elements['fps-value'].textContent = fps ?? (active ? '…' : '—')
-        this.elements['fps-toggle'].setAttribute('aria-pressed', String(active))
+        const details = this.elements['render-details']
+        const button = this.elements['render-details-toggle']
+        const popover = this.elements['render-readouts']
+        const setOpen = open =>
+        {
+            popover.hidden = !open
+            button.setAttribute('aria-expanded', String(open))
+            button.querySelector('span').textContent = open ? '▴' : '▾'
+        }
+
+        this.listen(button, 'click', () => setOpen(popover.hidden))
+        this.listen(document, 'click', event =>
+        {
+            if (!popover.hidden && !details.contains(event.target)) setOpen(false)
+        })
+        this.listen(document, 'keydown', event =>
+        {
+            if (event.defaultPrevented || event.key !== 'Escape' || popover.hidden) return
+            event.preventDefault()
+            setOpen(false)
+            button.focus()
+        })
     }
 
     updateViewSize()
@@ -661,6 +674,12 @@ export default class GUI
     {
         const value = this.experience.configs.isosurfaceValue.toFixed(3)
         this.elements.isovalue.value = this.elements['isovalue-output'].value = value
+    }
+
+    setIsovalueTiming(elapsed)
+    {
+        this.elements['isovalue-timing'].textContent = elapsed == null ? ''
+            : `Compute time · ${elapsed.toLocaleString(undefined, { maximumFractionDigits: 1 })} ms`
     }
 
     sync()
@@ -719,7 +738,6 @@ export default class GUI
         this.elements['threshold-controls'].disabled = busy
         this.updateDebugControls()
         this.elements['open-scan'].disabled = busy
-        this.elements['fps-toggle'].disabled = busy
         const cameraUnavailable = !this.experience?.ready || this.experience.measuringVariants
         this.elements['capture-view'].disabled = busy || cameraUnavailable
         this.elements['reset-view'].disabled = cameraUnavailable

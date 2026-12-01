@@ -42,3 +42,40 @@ export function boxCrossingDistances(origin, direction, { minimum, maximum })
 
     return [entry, exit]
 }
+
+/** Split matching path spans at highlight boundaries while retaining their base kind. */
+export function splitPathSpans(spans, kind, intervals, highlight)
+{
+    if (!intervals.length) return spans
+
+    intervals.sort((a, b) => a.entry - b.entry)
+    const result = []
+    let index = 0
+    for (const span of spans)
+    {
+        if (span.kind !== kind)
+        {
+            result.push(span)
+            continue
+        }
+
+        let entry = span.entry
+        const { exit } = span
+        while (index < intervals.length && intervals[index].entry < exit)
+        {
+            const interval = intervals[index]
+            const start = Math.max(entry, interval.entry)
+            const end = Math.min(exit, interval.exit)
+            if (start < end)
+            {
+                if (entry < start) result.push({ entry, exit: start, kind })
+                result.push({ entry: start, exit: end, kind, highlight })
+                entry = end
+            }
+            if (interval.exit > exit) break
+            index++
+        }
+        if (entry < exit) result.push({ entry, exit, kind })
+    }
+    return result
+}

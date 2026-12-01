@@ -43,7 +43,7 @@ export function drawRayProfile(canvas, profile, ray, spans, colors)
         shadeInterval(entry, exit, `${color}40`)
     }
 
-    context.strokeStyle = colors.isovalueColor
+    context.strokeStyle = colors.hitColor
     context.lineWidth = 4
     context.beginPath()
     context.moveTo(left, y(isovalue))

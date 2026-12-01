@@ -1,0 +1,152 @@
+<div id="rendering-details-preview" class="viz-dotted-background">
+    <div class="render-window" aria-label="ISOViewer status bar preview">
+        <div class="render-stage" role="img" aria-label="Rendered viewport"></div>
+        <footer class="render-status" aria-label="Rendering status">
+            <p>Drag to orbit · Scroll or pinch to zoom · Right-drag to pan</p>
+            <div class="render-anchor">
+                <button type="button" class="render-toggle cursor-interaction" aria-expanded="true" aria-controls="preview-render-readouts">
+                    Rendering details <span aria-hidden="true">▴</span>
+                </button>
+                <section id="preview-render-readouts" class="render-popover" aria-label="Rendering details">
+                    <h3>Rendering details</h3>
+                    <dl>
+                        <div><dt>Voxel grid</dt><dd>256 × 256 × 148</dd></div>
+                        <div><dt>Block grid</dt><dd>129 × 129 × 75</dd></div>
+                        <div><dt>Draw buffer</dt><dd>1440 × 900</dd></div>
+                    </dl>
+                    <div class="render-fps">
+                        <output aria-label="Example frame rate">— FPS</output>
+                        <button type="button" class="measure-fps cursor-interaction">Measure FPS</button>
+                    </div>
+                </section>
+            </div>
+        </footer>
+    </div>
+</div>
+
+<style>
+    #rendering-details-preview { padding: 14px 0; }
+    #rendering-details-preview .render-window {
+        --rd-panel: light-dark(#e8e6de, #36393e);
+        --rd-footer: light-dark(#d8d7d1, #25282c);
+        --rd-border: light-dark(#92958d, #60656b);
+        --rd-text: light-dark(#202629, #eeefed);
+        --rd-muted: light-dark(#4f5558, #c0c7cc);
+        --rd-accent: light-dark(#2c5171, #adc7dc);
+        --rd-selection: light-dark(#c0cdd8, #3c5164);
+        width: min(100% - 20px, 640px);
+        margin-inline: auto;
+        border: 1px solid var(--rd-border);
+        background: var(--rd-footer);
+        color: var(--rd-text);
+        font: 12px/1.45 Tahoma, "Segoe UI", sans-serif;
+    }
+    #rendering-details-preview .render-stage {
+        height: 236px;
+        margin: 6px;
+        border: 2px inset var(--rd-border);
+        background: #211d20;
+    }
+    #rendering-details-preview .render-status {
+        position: relative;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 5px 12px;
+        padding: 5px 8px;
+        border-top: 1px solid var(--rd-border);
+    }
+    #rendering-details-preview p { flex: 1 1 240px; margin: 0; color: var(--rd-muted); }
+    #rendering-details-preview .render-anchor { margin-inline-start: auto; }
+    #rendering-details-preview button {
+        min-height: 28px;
+        padding: 3px 8px;
+        border: 1px solid var(--rd-border);
+        border-radius: 0;
+        background: var(--rd-panel);
+        color: var(--rd-text);
+        font: inherit;
+        white-space: nowrap;
+    }
+    #rendering-details-preview button:hover { border-color: var(--rd-accent); }
+    #rendering-details-preview button[aria-expanded="true"] { background: var(--rd-selection); }
+    #rendering-details-preview .render-toggle span { margin-inline-start: 4px; }
+    #rendering-details-preview .render-popover {
+        position: absolute;
+        z-index: 1;
+        inset-inline-end: 8px;
+        inset-block-end: calc(100% + 4px);
+        box-sizing: border-box;
+        width: min(var(--rd-popover-width, 276px), calc(100% - 16px));
+        padding: 10px 11px;
+        border: 1px solid var(--rd-border);
+        background: var(--rd-panel);
+        box-shadow: 2px 2px rgb(0 0 0 / 20%);
+    }
+    #rendering-details-preview h3 { margin: 0 0 4px; color: inherit; font: bold 13px Tahoma, "Segoe UI", sans-serif; }
+    #rendering-details-preview dl { margin: 0; }
+    #rendering-details-preview dl div, #rendering-details-preview .render-fps {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 6px;
+    }
+    #rendering-details-preview dl div { padding: 5px 0; border-bottom: 1px solid var(--rd-border); }
+    #rendering-details-preview dt { color: var(--rd-muted); }
+    #rendering-details-preview dd, #rendering-details-preview output { font: 12px Consolas, monospace; }
+    #rendering-details-preview dd { margin: 0; text-align: end; }
+    #rendering-details-preview .render-fps { margin-top: 8px; }
+    @media (pointer: coarse) {
+        #rendering-details-preview button { min-height: 44px; }
+    }
+</style>
+
+<script>
+(() => {
+    const root = document.getElementById('rendering-details-preview')
+    const toggle = root.querySelector('.render-toggle')
+    const popover = root.querySelector('.render-popover')
+    const meter = root.querySelector('.measure-fps')
+    const reading = popover.querySelector('output')
+    let measuring = false
+
+    function setMeasuring(active)
+    {
+        measuring = active
+        meter.textContent = active ? 'Stop measuring' : 'Measure FPS'
+        reading.value = active ? '60 FPS' : '— FPS'
+    }
+
+    function setOpen(open)
+    {
+        popover.hidden = !open
+        toggle.setAttribute('aria-expanded', String(open))
+        toggle.querySelector('span').textContent = open ? '▴' : '▾'
+        if (!open) setMeasuring(false)
+    }
+
+    toggle.addEventListener('click', () => setOpen(popover.hidden))
+    meter.addEventListener('click', () => setMeasuring(!measuring))
+    document.addEventListener('click', event =>
+    {
+        if (!popover.hidden && !popover.contains(event.target) && !toggle.contains(event.target)) setOpen(false)
+    })
+    document.addEventListener('keydown', event =>
+    {
+        if (event.key !== 'Escape' || popover.hidden) return
+        event.preventDefault()
+        setOpen(false)
+        toggle.focus()
+    })
+
+    if (globalThis.Tweak)
+    {
+        const state = { width: 276 }
+        const tweak = new Tweak({
+            container: popover,
+            onChange: () => popover.style.setProperty('--rd-popover-width', state.width + 'px')
+        })
+        tweak.addSlider(state, 'width', { label: 'Popover width', min: 235, max: 330, unit: 'px' })
+    }
+})()
+</script>

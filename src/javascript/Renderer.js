@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import Experience from './Experience'
 import EventEmitter from './Utils/EventEmitter'
+import GpuBenchmark from './Utils/GpuBenchmark'
 import OrientationCube from './Utils/OrientationCube'
 
 export default class Renderer extends EventEmitter
@@ -25,6 +26,7 @@ export default class Renderer extends EventEmitter
             context: experience.context,
         })
         this.instance.setClearColor('#211d20', 1)
+        this.benchmark = new GpuBenchmark(this.instance, this.scene)
         this.resize()
     }
 
@@ -87,6 +89,7 @@ export default class Renderer extends EventEmitter
 
     destroy()
     {
+        this.benchmark.stop()
         this.instance.dispose()
     }
 }

@@ -34,6 +34,8 @@ export function decodeRayCapture({ data, width }, settings, spacing)
             cellVisits: value(1, 0, 1),
             traceSteps: value(1, 0, 2),
             blockVisits: value(1, 0, 3),
+            emptyBlockVisits: value(1, 3, 0),
+            bernsteinRejections: value(1, 3, 1),
             volumeFetches: value(1, 1, 0),
             occupancyFetches: value(1, 1, 1),
             distanceFetches: value(1, 1, 2),
@@ -80,7 +82,6 @@ export function decodeRayCapture({ data, width }, settings, spacing)
         ray.hitOutsideCandidateBlocks = uniqueCells.some(containsHit) && !ray.uniqueBlocks.some(containsHit)
     }
 
-    ray.skippedCount = countVisibleSkips(ray)
     return ray
 }
 
@@ -95,20 +96,6 @@ function distinctRegions(regions)
         distinct.set(key, region)
     }
     return [...distinct.values()]
-}
-
-/** Count skips that contribute to the classified path, which can end inside a region. */
-function countVisibleSkips(ray)
-{
-    const skippedSpans = ray.spans.filter(span => span.kind === 'skipped')
-    let count = 0
-    let index = 0
-    for (const { entry, exit } of [...ray.skipRegions].sort((a, b) => a.entry - b.entry))
-    {
-        while (index < skippedSpans.length && skippedSpans[index].exit <= entry) index++
-        if (index < skippedSpans.length && skippedSpans[index].entry < exit) count++
-    }
-    return count
 }
 
 // Partition the ray into disjoint spans. Fine cell tests take precedence over

@@ -26,7 +26,8 @@ else if (column == 1)
         bool intersects = u_bbox.occupied && bounds.x < bounds.y;
         fragColor = vec4(bounds, float(intersects), 0.0);
     }
-    else fragColor = vec4(0.0);
+    // Row 3 holds the counts needed to split block and cell visits by outcome.
+    else fragColor = vec4(float(capture_empty_block_visits), float(stats.num_bernstein_rejections), 0.0, 0.0);
 }
 else
 {

@@ -7,6 +7,7 @@ const float CAPTURE_CANDIDATE_CELL = 4.0;
 const float CAPTURE_BERNSTEIN_REJECTED_CELL = 6.0;
 
 int capture_count = 0;
+int capture_empty_block_visits = 0;
 vec4 capture_min = vec4(0.0);
 vec4 capture_max = vec4(0.0);
 vec4 capture_exit = vec4(0.0);
@@ -66,6 +67,8 @@ void captureBlock()
         return;
     }
 
+    // Count the starting block once, even when the skip spans multiple blocks.
+    capture_empty_block_visits++;
     ivec3 minimum = block.min_coords;
     ivec3 maximum = block.max_coords;
     #if SKIPPING_METHOD == 2 || SKIPPING_METHOD == 4

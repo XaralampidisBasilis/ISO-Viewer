@@ -197,6 +197,7 @@ export default class Experience
 
             this.renderer.update()
             this.ready = true
+            this.gui.setIsovalueTiming(null)
             this.gui.ready(quality)
         }
         catch (error)
@@ -241,22 +242,32 @@ export default class Experience
             const volume = this.computes.volume
             this.validateGrid(volume, configs.downscaleFactor, configs.blockSize, configs.skippingMethod)
 
+            const isovalueChanged = changes.has('isosurfaceValue')
+            let elapsed
+
             if (changes.has('blockSize') || changes.has('downscaleFactor') || changes.has('unpackedPreprocessing'))
             {
                 this.stats.reset()
                 this.gui.busy(true)
-                await this.computes.rebuild(volume, configs.downscaleFactor, this.intensityRange, label => this.gui.setProgress(false, label), signal)
+                elapsed = await this.computes.rebuild(volume, configs.downscaleFactor, this.intensityRange,
+                    label => this.gui.setProgress(false, label), signal)
                 this.gui.ready(this.quality)
             }
             else
             {
-                const rethreshold = changes.has('isosurfaceValue') || changes.has('interpolationMethod')
-                if (rethreshold || changes.has('skippingMethod')) this.computes.updateAcceleration(rethreshold)
+                const rethreshold = isovalueChanged || changes.has('interpolationMethod')
+                if (rethreshold || changes.has('skippingMethod'))
+                {
+                    const started = performance.now()
+                    this.computes.updateAcceleration(rethreshold)
+                    elapsed = performance.now() - started
+                }
             }
 
             if (this.contextLost || signal.aborted) return
             this.world.change()
             this.gui.sync()
+            if (isovalueChanged) this.gui.setIsovalueTiming(elapsed)
             this.invalidate()
         }
         catch (error)

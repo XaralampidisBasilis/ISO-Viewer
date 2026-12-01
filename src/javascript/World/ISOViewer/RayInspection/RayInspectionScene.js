@@ -2,12 +2,19 @@ import * as THREE from 'three'
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js'
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js'
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js'
-import { appendBox, boxCrossingDistances } from './RayInspectionGeometry'
+import { appendBox, boxCrossingDistances, splitPathSpans } from './RayInspectionGeometry'
 import { hitRingColor, rayColor, spanColorKeys } from './RayInspectionColors'
 
 const boundaryTolerance = 1e-5
 const wireframeWidth = 1.5
 const candidateWireframeWidth = 1.75
+const testedCellFillOpacity = 0.07
+const layerNames = [
+    'skipRegions', 'skipRegionFill', 'skipStartBlocks', 'skipStartBlockFill',
+    'candidateBlocks', 'candidateBlockFill', 'testedCells', 'testedCellFill', 'rejectedCells', 'rejectedCellFill',
+    'blockCrossings', 'skipCrossings', 'skipBlockCrossings', 'cellCrossings', 'clippingBounds', 'traceSamples',
+    'path', 'extension', 'bounds', 'hit', 'hitLabel', 'labels',
+]
 
 function useScreenSpaceDashes(material)
 {
@@ -33,7 +40,7 @@ function useScreenSpaceDashes(material)
 /** Creates and disposes the viewport geometry for a decoded ray. */
 export default class RayInspectionScene
 {
-    constructor(mesh, layerNames, colors)
+    constructor(mesh, colors)
     {
         this.colors = colors
         this.group = new THREE.Group()
@@ -60,13 +67,13 @@ export default class RayInspectionScene
         const pointAt = distance => this.local(ray.origin.clone().addScaledVector(ray.direction, distance))
 
         const emptyBlocks = this.drawWireframes(ray)
-        this.drawPath(ray, pointAt)
+        this.drawPath(ray, pointAt, emptyBlocks)
         this.drawMarkers(ray, pointAt, emptyBlocks)
     }
 
     drawWireframes(ray)
     {
-        const { candidateColor, rejectedColor, skipColor, skipStartColor, testedColor } = this.colors
+        const { candidateColor, skipColor, skipStartColor, testedColor } = this.colors
         const gridSize = this.dimensions.toArray()
         const boxPositions = (regions, edges) =>
         {
@@ -77,42 +84,99 @@ export default class RayInspectionScene
 
         this.addBoxFill('skipRegionFill', ray.skipRegions, skipColor, 0.06)
         this.addBoxFill('candidateBlockFill', ray.uniqueBlocks, candidateColor, 0.05)
-        this.addBoxFill('testedCellFill', ray.uniqueTestedCells, testedColor, 0.07)
-        this.addBoxFill('rejectedCellFill', ray.uniqueRejectedCells, rejectedColor, 0.03)
+        this.addBoxFill('testedCellFill', ray.uniqueTestedCells, testedColor, testedCellFillOpacity)
+        this.addBoxFill('rejectedCellFill', ray.uniqueRejectedCells, testedColor, testedCellFillOpacity)
         this.addLines('skipRegions', boxPositions(ray.skipRegions), skipColor, 2, 10, 0.8)
 
-        // Keep single-block skips separate so visibility can suppress a duplicate outline.
-        const skipStartBlocks = [], coincidentSkipBlocks = []
-        for (const { coords, minimum, maximum } of ray.skipRegions)
+        // A single-block skip already has an outline and fill in the Empty Space layer.
+        const skipStartBlocks = []
+        for (const { coords, minimum, maximum, entry, exit } of ray.skipRegions)
         {
             const startMinimum = coords.map((coord, axis) => THREE.MathUtils.clamp(coord * ray.blockSize - 0.5, 0, gridSize[axis]))
             const startMaximum = coords.map((coord, axis) => THREE.MathUtils.clamp((coord + 1) * ray.blockSize - 0.5, 0, gridSize[axis]))
             const coincident = startMinimum.every((value, axis) => value === minimum[axis] && startMaximum[axis] === maximum[axis])
-            const blocks = coincident ? coincidentSkipBlocks : skipStartBlocks
-            blocks.push({ minimum: startMinimum, maximum: startMaximum })
+            if (!coincident) skipStartBlocks.push({ minimum: startMinimum, maximum: startMaximum, entry, exit })
         }
         this.addBoxFill('skipStartBlockFill', skipStartBlocks, skipStartColor, 0.05)
         this.addLines('skipStartBlocks', boxPositions(skipStartBlocks), skipStartColor, wireframeWidth, 10.25, 0.9)
-        this.addBoxFill('coincidentSkipBlockFill', coincidentSkipBlocks, skipStartColor, 0.05)
-        this.addLines('coincidentSkipBlocks', boxPositions(coincidentSkipBlocks), skipStartColor, wireframeWidth, 10.25, 0.9)
         this.addLines('candidateBlocks', boxPositions(ray.uniqueBlocks), candidateColor, candidateWireframeWidth, 10, 0.8)
-        // Keep both outlines complete when shown alone. Lagoon draws over shared edges.
-        this.addLines('rejectedCells', boxPositions(ray.uniqueRejectedCells, new Set()), rejectedColor, wireframeWidth, 10.4, 0.85)
-        this.addLines('testedCells', boxPositions(ray.uniqueTestedCells, new Set()), testedColor, wireframeWidth, 10.5)
+        // Both outcomes are visible together. Give root-tested cells their shared edges.
+        const cellEdges = new Set()
+        this.addLines('testedCells', boxPositions(ray.uniqueTestedCells, cellEdges), testedColor, wireframeWidth, 10.5)
+        this.addLines('rejectedCells', boxPositions(ray.uniqueRejectedCells, cellEdges), testedColor, wireframeWidth, 10.4)
 
-        return [...skipStartBlocks, ...coincidentSkipBlocks]
+        return skipStartBlocks
     }
 
-    drawPath(ray, pointAt)
+    styleHighlights(startBlocks, rejections)
     {
+        const color = rejections ? this.colors.rejectedColor : this.colors.testedColor
+        const outline = this.layers.rejectedCells.children[0]?.material
+        const fill = this.layers.rejectedCellFill.children[0]?.material
+        if (outline)
+        {
+            outline.color.set(color)
+            outline.opacity = rejections ? 0.85 : 1
+        }
+        if (fill)
+        {
+            fill.color.set(color)
+            fill.opacity = rejections ? 0.03 : testedCellFillOpacity
+        }
+        this.stylePathHighlight('startBlocks', startBlocks, 'skipColor', 'skipStartColor')
+        this.stylePathHighlight('rejections', rejections, 'testedColor', 'rejectedColor')
+    }
+
+    stylePathHighlight(name, enabled, baseColor, highlightColor)
+    {
+        const highlight = this.pathHighlights?.[name]
+        if (!highlight?.segments.length || highlight.enabled === enabled) return
+
+        const { geometry } = this.layers.path.children[0]
+        const start = geometry.getAttribute('instanceColorStart')
+        const end = geometry.getAttribute('instanceColorEnd')
+        const { r, g, b } = new THREE.Color(this.colors[enabled ? highlightColor : baseColor])
+        for (const index of highlight.segments)
+        {
+            start.setXYZ(index, r, g, b)
+            end.setXYZ(index, r, g, b)
+        }
+        // The two attributes share the same interleaved buffer.
+        start.data.needsUpdate = true
+        highlight.enabled = enabled
+    }
+
+    drawPath(ray, pointAt, startBlocks)
+    {
+        const startIntervals = []
+        for (const block of startBlocks)
+        {
+            const [entry, exit] = boxCrossingDistances(ray.origin, ray.direction, block)
+            if (entry === undefined) continue
+            const start = Math.max(entry, block.entry)
+            const end = Math.min(exit, block.exit)
+            if (start < end) startIntervals.push({ entry: start, exit: end })
+        }
+
+        // Use the GPU distances for rejected cells so their colors meet at exact captured boundaries.
+        const rejectedCoords = new Set(ray.uniqueRejectedCells.map(cell => cell.coords.join(',')))
+        const rejectedIntervals = ray.testedCells.filter(cell => rejectedCoords.has(cell.coords.join(',')))
+        let spans = splitPathSpans(ray.spans, 'skipped', startIntervals, 'startBlocks')
+        spans = splitPathSpans(spans, 'tested', rejectedIntervals, 'rejections')
+        this.pathHighlights = {
+            startBlocks: { enabled: false, segments: [] },
+            rejections: { enabled: false, segments: [] },
+        }
+
         const spanRGB = Object.fromEntries(Object.entries(spanColorKeys).map(([kind, key]) =>
             [kind, new THREE.Color(this.colors[key]).toArray()]))
         const pathPositions = [], pathColors = []
-        for (const { entry, exit, kind } of ray.spans)
+        for (const [index, { entry, exit, kind, highlight }] of spans.entries())
         {
             const rgb = spanRGB[kind]
             pathPositions.push(...pointAt(entry).toArray(), ...pointAt(exit).toArray())
             pathColors.push(...rgb, ...rgb)
+            if (highlight) this.pathHighlights[highlight].segments.push(index)
         }
         this.addLines('path', pathPositions, rayColor, 2, 11, 1, pathColors)
         const extension = []
@@ -286,6 +350,7 @@ export default class RayInspectionScene
 
     clear()
     {
+        this.pathHighlights = null
         for (const layer of Object.values(this.layers))
         {
             for (const child of [...layer.children])
