@@ -1,100 +1,168 @@
 # ISOViewer
 
-**A WebGL2 research playground for Chebyshev empty-space skipping in GPU isosurface rendering.**
+**Fast isosurface rendering in your web browser.**
 
-ISOViewer brings together two graphics papers to study how a ray can skip empty regions of a scalar volume and still find the first isosurface crossing under higher-order interpolation. The viewer is built for research, teaching, and academic curiosity. You can compare the algorithms, inspect individual rays, and measure the cost of rendering and preprocessing in the browser.
+How much of a volume do we actually need to examine to render an isosurface?
 
-[Live demo](https://xaralampidisbasilis.github.io/ISO-Viewer/) · [Architecture and validation](ARCHITECTURE.md) · [Benchmark data](static/data/deakin-2020/README.md)
+ISOViewer is an interactive implementation of GPU isosurface rendering techniques using Chebyshev distance maps, higher-order interpolation, and polynomial root finding. You can compare different rendering algorithms, examine individual rays, and explore the geometry of the reconstructed surfaces.
 
-![ISOViewer rendering the detailed head-and-neck CTA at isovalue 0.350, with rendering controls and the patient orientation cube](static/images/isoviewer-cta.webp)
+If you are interested in volume rendering, give it a try!
 
-*The gallery uses the detailed head-and-neck CTA at 512 × 512 × 295 voxels.*
+[**Live Demo**](https://xaralampidisbasilis.github.io/ISO-Viewer/) · [Implementation](ARCHITECTURE.md) · [Datasets](static/data/deakin-2020/README.md) · [Related Paper](https://doi.org/10.1109/BIBE66822.2025.00019)
 
-## Research foundations
+![Isosurface rendering of a head-and-neck CT angiogram](static/images/isoviewer-cta.webp)
 
-| Paper | Role in ISOViewer |
+*Head & Neck CTA, 512 × 512 × 295 voxels, at an isovalue of 0.350.*
+
+## Rendering Methods
+
+The renderer combines two ideas from the volume rendering literature: using Chebyshev distance maps to skip empty regions and using higher-order interpolation to reconstruct a smoother scalar field.
+
+- **Reconstruction:** trilinear and tricubic interpolation.
+- **Empty-space skipping:** occupancy maps, isotropic and anisotropic distance maps, and their extended variants.
+- **Intersection:** cell-wise polynomial root finding with optional Bernstein rejection.
+- **Shading:** surface shading, normal directions, and principal curvatures.
+
+All rendering is performed on the GPU using WebGL2 and Three.js. TensorFlow.js is used for GPU preprocessing.
+
+### How do we skip empty space with higher-order interpolation?
+
+With trilinear interpolation, the minimum and maximum values at the corners of a cell bound the scalar field inside it. If the isovalue is outside this range, the entire cell can be skipped. This is not necessarily true for higher-order interpolation, where extrema can occur between the corners.
+
+ISOViewer uses Bernstein polynomial bounds to conservatively estimate the range of Csébfalvi's tricubic interpolant within each cell. These bounds are used to construct isovalue-dependent block occupancy and Chebyshev distance maps.
+
+Once a ray reaches a candidate cell, the **Cell roots** method searches for the first intersection by solving a polynomial of degree at most three for trilinear interpolation, or five for the tricubic interpolant used here. A Bernstein sign test can identify segments with no roots and avoid unnecessary root finding.
+
+[Implementation details and validation](ARCHITECTURE.md)
+
+## Performance
+
+How much faster is rendering with empty-space skipping? The following results were obtained using a head-and-neck CTA volume of **512 × 512 × 295 voxels** and a drawing buffer of **1632 × 918 pixels**.
+
+| | Trilinear | Tricubic |
+| :--- | ---: | ---: |
+| No skipping | 4.755 ms | 5.533 ms |
+| Anisotropic distance maps | **0.661 ms** | **0.746 ms** |
+| Speedup | **7.19×** | **7.42×** |
+
+*Average of the median GPU rendering times at 14 camera viewpoints on an AMD Radeon RX 9060 XT. Bernstein rejection and bounding-box clipping are enabled in both cases.*
+
+Interestingly, with anisotropic distance maps and Bernstein rejection enabled, the tricubic interpolant takes only about **13% longer to render** than the trilinear interpolant in this experiment. Preprocessing costs are not included in these timings.
+
+<details>
+<summary>Complete results and experimental setup</summary>
+
+### GPU rendering time (ms/frame)
+
+| Empty-space map | Trilinear | Trilinear + Bernstein | Tricubic | Tricubic + Bernstein |
+| --- | ---: | ---: | ---: | ---: |
+| No skipping | 5.558 | 4.755 | 6.966 | 5.533 |
+| Occupancy | 1.384 | 1.340 | 1.525 | 1.444 |
+| Isotropic | 0.797 | 0.734 | 0.912 | 0.831 |
+| Anisotropic | 0.703 | **0.661** | 0.795 | **0.746** |
+| Extended isotropic | 0.866 | 0.805 | 0.982 | 0.916 |
+| Extended anisotropic | 0.750 | 0.715 | 0.806 | 0.809 |
+
+### Experimental setup
+
+| Parameter | Value |
 | --- | --- |
-| [Efficient ray casting of volumetric images using distance maps for empty space skipping](https://doi.org/10.1007/s41095-019-0155-y) · Lachlan J. Deakin and Mark A. Knackstedt, 2020 | Supplies the occupancy and Chebyshev distance-map approach. ISOViewer applies it to first-hit isosurface rays and exposes occupancy-only, isotropic, anisotropic, and extended skipping variants for comparison. |
-| [Beyond Trilinear Interpolation: Higher Quality for Free](https://doi.org/10.1145/3306346.3323032) · Balázs Csébfalvi, 2019 | Supplies the higher-order reconstruction. ISOViewer uses trilinearly filtered second differences to evaluate Csébfalvi’s tricubic interpolant and extends the occupancy and skipping pipeline to account for it. |
+| Volume | Head & Neck CTA, 512 × 512 × 295 voxels |
+| Isovalue | 0.350 |
+| Block size | 2 × 2 × 2 cells |
+| Ray traversal | Cell roots |
+| Viewport / drawing buffer | 1920 × 1080 / 1632 × 918 |
+| GPU | AMD Radeon RX 9060 XT |
+| Driver | 32.0.32029.2010 |
+| Browser | Chrome 158.0.8127.38 |
+| Graphics API | WebGL2 / ANGLE D3D11 |
 
-### From trilinear to tricubic skipping
+Each configuration was evaluated at all 14 preset camera viewpoints (World space, 100% fit), using 20 warm-up frames followed by 200 measured frames per viewpoint. The reported times are the arithmetic mean of the per-view medians. Bounding-box clipping was enabled for every configuration, including the no-skipping baseline. Timings exclude preprocessing and browser presentation.
 
-Empty-space skipping depends on proving that a block cannot contain the current isovalue. For trilinear interpolation, the cell corners bound the reconstructed values. Csébfalvi’s correction can produce extrema between corners, so ISOViewer computes conservative Bernstein bounds for the tricubic field. The selected interpolant’s bounds determine occupancy at the current isovalue, and the distance map tells the ray how far it can advance through empty blocks.
+[Raw results, camera poses, and run metadata](static/benchmarks/cta-head-neck-detail/results.json)
 
-In **Cell roots** mode, the ray traverses candidate cells and searches for the earliest root in each cell segment. The residual along the ray is cubic for trilinear reconstruction and can be quintic for the tricubic reconstruction. An optional Bernstein test rejects cell segments whose residual cannot cross zero. TensorFlow.js prepares the maps, and a Three.js WebGL2 shader traverses and shades the surface. [Implementation details](ARCHITECTURE.md)
+</details>
 
-## Explore the methods
+## Explore the Renderer
 
-### Follow a single ray
+### What happens along a ray?
 
-Under **Controls → Ray inspection**, enable inspection, choose **Select ray**, and click the volume. Rotate the view to see the frozen ray from the side. The overlay marks skipped regions, tested cells, and the first hit. **Ray results** shows traversal counts and the intensity profile along that ray.
+Select any ray to see the regions it skips, the cells it examines, and where it first intersects the isosurface. You can also examine the scalar intensity profile along the ray and rotate the camera to see the traversal from the side.
 
-![A selected ray across the detailed CTA, with entry, hit, and exit markers, an intensity profile, and traversal counts](static/images/cta-ray-inspector.webp)
+![Ray traversal, first intersection, and scalar intensity profile](static/images/cta-ray-inspector.webp)
 
-### See where rays do the most work
+*Controls → Ray inspection → Select ray.*
 
-Under **Controls → Debug**, enable debug and choose **Counters → Texture fetches**. The heatmap shows instrumented volume, occupancy, and distance-map reads per pixel. Use the same camera and isovalue to see how those reads change when you switch the empty-space map. The panel also exposes individual fetch counts, intersection tests, root solves, and Bernstein rejections.
+### Where does the GPU spend its work?
 
-![Per-pixel texture-fetch heatmap on the detailed CTA, with the color scale set to 120](static/images/cta-texture-fetches.webp)
+The debug views show how much work is performed for each pixel, including texture fetches, intersection tests, polynomial root solves, and Bernstein rejections. Try switching between distance maps to see how the distribution of work changes.
 
-### Inspect surface geometry
+![Per-pixel texture-fetch counts](static/images/cta-texture-fetches.webp)
 
-Under **Controls → Shading → View**, choose **Normals** to see how surface orientation varies or **Curvature** to see where the surface bends. Both captures use the same camera and isovalue.
+*Texture-fetch counts visualized with a color scale of 120. Controls → Debug → Counters.*
+
+### What does the surface geometry look like?
+
+Apart from regular surface shading, you can visualize the normal directions and principal curvatures of the reconstructed implicit surface.
 
 | Surface normals | Principal curvatures |
 | :---: | :---: |
-| ![Surface normal directions encoded as color on the detailed CTA](static/images/cta-surface-normals.webp) | ![Principal curvatures highlighting edges and fine structures on the detailed CTA](static/images/cta-surface-curvature.webp) |
+| ![Surface normals](static/images/cta-surface-normals.webp) | ![Principal curvatures](static/images/cta-surface-curvature.webp) |
 
-## Run a comparison
+*Both images use the same camera and isovalue. Controls → Shading → View.*
 
-1. Choose a volume under **File**. ISOViewer opens with the **Head & Neck CT** preview. Use **Preview / Detailed** to switch grids and **Rendering details** to see the grid in use.
-2. Set the **Isovalue**, then choose the interpolation, ray traversal, and empty-space map under **Controls → Rendering**. To check for missed crossings, compare with the same interpolant and traversal with **Empty space skipping** and **Bounding box** disabled.
-3. For timing, hold the dataset, rendered grid, camera, isovalue, and draw-buffer size fixed. **View → Camera sphere array** provides repeatable viewpoints. Turn off diagnostics, ray inspection, and wireframes before running **Controls → Benchmarks**. The panel reports GPU frame time separately from preprocessing time and peak TensorFlow.js texture memory.
+### Try your own experiments
 
-### Bundled volumes
+Use **Controls → Rendering** to change the reconstruction, traversal, and empty-space skipping methods. To check for missed intersections, compare against the same reconstruction and traversal with empty-space skipping and bounding-box clipping disabled.
 
-| Dataset | Preview grid | Detailed grid |
+For performance experiments, keep the volume, rendered grid, camera, isovalue, and drawing-buffer size fixed. Disable diagnostic views, ray inspection, and wireframes. The **Camera sphere array** under **View** provides repeatable camera poses, and **Controls → Benchmarks** reports GPU rendering time, preprocessing time, and peak TensorFlow.js texture memory separately.
+
+## Volume Data
+
+The application includes three CT volumes at two resolutions.
+
+| Dataset | Preview | Detailed |
 | --- | --- | --- |
 | Head & Neck CT | 256 × 256 × 148 | 512 × 512 × 295 |
 | King Snake CT | 256 × 256 × 198 | 512 × 512 × 397 |
 | Stag Beetle CT | 256 × 256 × 152 | 512 × 512 × 304 |
 
-King Snake and Stag Beetle are reduced-resolution copies of datasets evaluated by Deakin and Knackstedt. The table shows stored grids. ISOViewer can resample large volumes further to fit its voxel budget. [Dataset provenance](static/data/deakin-2020/README.md)
+King Snake and Stag Beetle are reduced-resolution copies of datasets used in the distance-map paper by Deakin and Knackstedt. The table shows stored dimensions; the actual rendering grid may be smaller depending on the voxel budget.
 
-Use **File → Open volume…** to load a local scalar volume. Supported files include single-file NIfTI (`.nii`, `.nii.gz`), attached NRRD (`.nrrd`, raw or gzip), and embedded binary MetaImage (`.mha`, raw or zlib-compressed). Local files are processed in the browser.
+You can also load your own scalar volume using **File → Open volume…**. Supported formats are NIfTI (`.nii`, `.nii.gz`), attached NRRD (`.nrrd`, raw or gzip), and embedded binary MetaImage (`.mha`, raw or zlib). Local files are processed in the browser.
 
-## Detailed head-and-neck CTA benchmark
+[Dataset sources and attribution](static/data/deakin-2020/README.md)
 
-The benchmark used **Cell roots** on the detailed head-and-neck CTA at **512 × 512 × 295 voxels**, with isovalue **0.350** and a block size of **2 × 2 × 2 cells**. The **1920 × 1080** fullscreen viewport produced a **1632 × 918** draw buffer under the viewer’s pixel cap.
+## Source Code
 
-Each configuration ran at all **14 preset angles in the Camera sphere array**, in World space at 100% fit. At each angle, we measured the median GPU rendering time across 200 frames after 20 warm-up frames. Each table entry averages those 14 medians and is reported in **ms/frame**.
-
-| Empty-space map | Trilinear, Bernstein off | Trilinear, Bernstein on | Tricubic, Bernstein off | Tricubic, Bernstein on |
-| --- | ---: | ---: | ---: | ---: |
-| No skipping | 5.558 | 4.755 | 6.966 | 5.533 |
-| Occupancy | 1.384 | 1.340 | 1.525 | 1.444 |
-| Isotropic distance | 0.797 | 0.734 | 0.912 | 0.831 |
-| Anisotropic distance | 0.703 | **0.661** | 0.795 | **0.746** |
-| Extended isotropic distance | 0.866 | 0.805 | 0.982 | 0.916 |
-| Extended anisotropic distance | 0.750 | 0.715 | 0.806 | 0.809 |
-
-Measured on an AMD Radeon RX 9060 XT (driver 32.0.32029.2010) using Chrome 158.0.8127.38, WebGL2, and ANGLE D3D11. Bounding-box clipping was enabled for every configuration, including **No skipping**. Timings cover GPU rendering and exclude preprocessing and browser presentation. [Per-view medians, camera poses, and run metadata](static/benchmarks/cta-head-neck-detail/results.json)
-
-## Run locally
-
-Use a browser with hardware-accelerated WebGL2.
+To run the application locally, use a browser with hardware-accelerated WebGL2 support.
 
 ```bash
+git clone https://github.com/XaralampidisBasilis/ISO-Viewer.git
+cd ISO-Viewer
 npm ci
 npm run dev
 ```
 
-Open the address printed by Vite. Run `npm run build` to generate the GitHub Pages build in `docs/`.
+Open the address printed by Vite. Use `npm run build` to generate the GitHub Pages build in `docs/`.
 
-## Related publication
+## References
 
-Vasileios Lazaros Charalampidis, M. Louis Handoko, Eduard Ródenas-Alesinao, Folkert W. Asselbergs, Konstantinos Votis, Paschalis Bizopoulos, and Andreas Triantafyllidis. **High-Quality Analytic Isosurface Rendering for Web-Based Cardiac Imaging.** IEEE BIBE, 2025, pp. 63–70. [Published paper](https://doi.org/10.1109/BIBE66822.2025.00019) · [Open-access manuscript](https://discovery.ucl.ac.uk/id/eprint/10227221/)
+**Efficient ray casting of volumetric images using distance maps for empty space skipping.**  
+Lachlan J. Deakin and Mark A. Knackstedt, 2020.  
+[Paper](https://doi.org/10.1007/s41095-019-0155-y)
+
+**Beyond Trilinear Interpolation: Higher Quality for Free.**  
+Balázs Csébfalvi, 2019.  
+[Paper](https://doi.org/10.1145/3306346.3323032)
+
+### Related Publication
+
+**High-Quality Analytic Isosurface Rendering for Web-Based Cardiac Imaging.**  
+Vasileios Lazaros Charalampidis, M. Louis Handoko, Eduard Ródenas-Alesinao, Folkert W. Asselbergs, Konstantinos Votis, Paschalis Bizopoulos, and Andreas Triantafyllidis.  
+IEEE BIBE, 2025, pp. 63–70.  
+[Paper](https://doi.org/10.1109/BIBE66822.2025.00019) · [Open-access manuscript](https://discovery.ucl.ac.uk/id/eprint/10227221/)
 
 ## License
 
-[MIT License](LICENSE.txt) for the application. [Benchmark data notices](static/data/deakin-2020/README.md)
+[MIT License](LICENSE.txt) · [Dataset notices](static/data/deakin-2020/README.md)
