@@ -63,6 +63,23 @@ King Snake and Stag Beetle are reduced-resolution copies of datasets evaluated b
 
 Use **File → Open volume…** to load a local scalar volume. Supported files include single-file NIfTI (`.nii`, `.nii.gz`), attached NRRD (`.nrrd`, raw or gzip), and embedded binary MetaImage (`.mha`, raw or zlib-compressed). Local files are processed in the browser.
 
+## Detailed head-and-neck CTA benchmark
+
+The benchmark used **Cell roots** on the detailed head-and-neck CTA at **512 × 512 × 295 voxels**, with isovalue **0.350** and a block size of **2 × 2 × 2 cells**. The **1920 × 1080** fullscreen viewport produced a **1632 × 918** draw buffer under the viewer’s pixel cap.
+
+Each configuration ran at all **14 preset angles in the Camera sphere array**, in World space at 100% fit. At each angle, we measured the median GPU rendering time across 200 frames after 20 warm-up frames. Each table entry averages those 14 medians and is reported in **ms/frame**.
+
+| Empty-space map | Trilinear, Bernstein off | Trilinear, Bernstein on | Tricubic, Bernstein off | Tricubic, Bernstein on |
+| --- | ---: | ---: | ---: | ---: |
+| No skipping | 5.558 | 4.755 | 6.966 | 5.533 |
+| Occupancy | 1.384 | 1.340 | 1.525 | 1.444 |
+| Isotropic distance | 0.797 | 0.734 | 0.912 | 0.831 |
+| Anisotropic distance | 0.703 | **0.661** | 0.795 | **0.746** |
+| Extended isotropic distance | 0.866 | 0.805 | 0.982 | 0.916 |
+| Extended anisotropic distance | 0.750 | 0.715 | 0.806 | 0.809 |
+
+Measured on an AMD Radeon RX 9060 XT (driver 32.0.32029.2010) using Chrome 158.0.8127.38, WebGL2, and ANGLE D3D11. Bounding-box clipping was enabled for every configuration, including **No skipping**. Timings cover GPU rendering and exclude preprocessing and browser presentation. [Per-view medians, camera poses, and run metadata](static/benchmarks/cta-head-neck-detail/results.json)
+
 ## Run locally
 
 Use a browser with hardware-accelerated WebGL2.
