@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { gzipSync, gunzipSync } from 'node:zlib'
 
-const folder = new URL('../static/nifti/head/', import.meta.url)
+const folder = new URL('../static/data/head/', import.meta.url)
 const source = gunzipSync(readFileSync(new URL('CTA-Head-and-Neck.nii.gz', folder)))
 if (source.readInt32LE(0) !== 348 || source.readInt16LE(40) !== 3 || source.readInt16LE(70) !== 4)
     throw new Error('Expected the bundled 3D little-endian int16 NIfTI-1 scan.')

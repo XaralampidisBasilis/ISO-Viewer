@@ -3,6 +3,7 @@ import Experience from './Experience'
 import EventEmitter from './Utils/EventEmitter'
 import GpuBenchmark from './Utils/GpuBenchmark'
 import OrientationCube from './Utils/OrientationCube'
+import CameraSphereArray from './Utils/CameraSphereArray'
 
 export default class Renderer extends EventEmitter
 {
@@ -16,8 +17,14 @@ export default class Renderer extends EventEmitter
         this.experience = experience
         this.orientationCube = new OrientationCube(document.querySelector('#orientation-cube'), (normal, up, pointer) =>
         {
-            if (!experience.ready || experience.loading || experience.applying || experience.pending.size) return
+            if (!experience.ready || experience.loading || experience.applying || experience.pending.size || this.benchmark.run) return
             this.camera.alignToFace(normal, up)
+            if (pointer && this.camera.mode === 'fly') experience.canvas.focus({ preventScroll: true })
+        }, experience.abort.signal)
+        this.cameraSphereArray = new CameraSphereArray(document.querySelector('#benchmark-camera-sphere'), (direction, pointer) =>
+        {
+            if (!experience.ready || experience.loading || experience.applying || experience.pending.size || this.benchmark.run) return
+            this.camera.alignToBenchmarkView(direction, this.cameraSphereArray.tuning.viewportFit / 100)
             if (pointer && this.camera.mode === 'fly') experience.canvas.focus({ preventScroll: true })
         }, experience.abort.signal)
         this.scale = 1
@@ -51,6 +58,8 @@ export default class Renderer extends EventEmitter
         const { computes, configs } = this.experience
         const theme = document.documentElement.dataset.theme
         this.orientationCube.update(this.camera.instance, computes.volume, configs.cubeOverlay === 'orientation', theme)
+        this.cameraSphereArray.update(this.camera.instance, this.camera.size, computes.volumeMap?.size,
+            configs.cubeOverlay === 'benchmarks', theme)
     }
 
     captureViewport(legend)
@@ -67,8 +76,8 @@ export default class Renderer extends EventEmitter
         this.update()
         context.drawImage(canvas, 0, 0)
         context.scale(image.width / bounds.width, image.height / bounds.height)
-        const overlay = this.orientationCube.canvas
-        if (!overlay.hidden)
+        const overlay = [this.orientationCube.canvas, this.cameraSphereArray.canvas].find(canvas => !canvas.parentElement.hidden)
+        if (overlay)
         {
             const box = overlay.getBoundingClientRect()
             context.globalAlpha = Number(getComputedStyle(overlay).opacity)

@@ -2,7 +2,8 @@ import { WebGLRenderTarget } from 'three'
 import EventEmitter from './EventEmitter'
 
 const warmupFrames = 20
-const sampleCount = 200
+export const gpuBenchmarkSampleCount = 200
+const historyLimit = 5
 const maxPendingQueries = 8
 const queryTimeout = 10000
 
@@ -15,8 +16,8 @@ export default class GpuBenchmark extends EventEmitter
         this.scene = scene
         this.gl = renderer.getContext()
         this.extension = this.gl.getExtension('EXT_disjoint_timer_query_webgl2')
-        this.baseline = null
-        this.latest = null
+        this.history = []
+        this.completedRuns = 0
         this.run = null
         this.message = this.extension ? '' : 'GPU timing is unavailable in this browser.'
     }
@@ -25,13 +26,12 @@ export default class GpuBenchmark extends EventEmitter
     {
         if (this.run || !this.extension) return
 
-        const reference = this.baseline?.reference ?? { camera: camera.clone(), width, height }
-        if (Math.max(reference.width, reference.height) > this.renderer.capabilities.maxTextureSize)
+        if (Math.max(width, height) > this.renderer.capabilities.maxTextureSize)
             throw new Error('The benchmark resolution exceeds this GPU’s texture limit.')
 
         this.run = {
-            reference,
-            target: new WebGLRenderTarget(reference.width, reference.height),
+            camera: camera.clone(),
+            target: new WebGLRenderTarget(width, height),
             warmup: warmupFrames,
             pending: [],
             samples: [],
@@ -45,6 +45,7 @@ export default class GpuBenchmark extends EventEmitter
     {
         const run = this.run
         const { gl, extension } = this
+        const sampleCount = gpuBenchmarkSampleCount
 
         try
         {
@@ -62,9 +63,7 @@ export default class GpuBenchmark extends EventEmitter
                 return
             }
 
-            if (run.pending.length && gl.getParameter(extension.GPU_DISJOINT_EXT))
-                throw new Error('The GPU timer was interrupted. Run the benchmark again.')
-
+            const hadPendingQueries = run.pending.length > 0
             while (run.pending.length && gl.getQueryParameter(run.pending[0], gl.QUERY_RESULT_AVAILABLE))
             {
                 const query = run.pending.shift()
@@ -73,18 +72,22 @@ export default class GpuBenchmark extends EventEmitter
                 run.lastProgress = performance.now()
             }
 
+            if (hadPendingQueries && gl.getParameter(extension.GPU_DISJOINT_EXT))
+                throw new Error('The GPU timer was interrupted. Run the benchmark again.')
+
             if (run.samples.length === sampleCount)
             {
                 const sorted = run.samples.sort((a, b) => a - b)
                 const middle = sampleCount / 2
                 const result = {
-                    reference: run.reference,
+                    number: ++this.completedRuns,
+                    width: run.target.width,
+                    height: run.target.height,
                     median: (sorted[middle - 1] + sorted[middle]) / 2,
-                    p95: sorted[Math.ceil(sampleCount * 0.95) - 1],
                 }
-                if (this.baseline) this.latest = result
-                else this.baseline = result
-                this.stop()
+                this.history.push(result)
+                if (this.history.length > historyLimit) this.history.shift()
+                this.stop('Benchmark complete.')
                 return
             }
 
@@ -115,7 +118,7 @@ export default class GpuBenchmark extends EventEmitter
             if (query) gl.beginQuery(extension.TIME_ELAPSED_EXT, query)
             try
             {
-                renderer.render(this.scene, run.reference.camera)
+                renderer.render(this.scene, run.camera)
             }
             finally
             {
@@ -143,8 +146,8 @@ export default class GpuBenchmark extends EventEmitter
     {
         if (!this.extension) return
 
-        this.baseline = null
-        this.latest = null
+        this.history = []
+        this.completedRuns = 0
         this.message = ''
         this.trigger('change')
     }

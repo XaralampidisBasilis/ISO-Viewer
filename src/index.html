@@ -4,14 +4,14 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#294b69">
-    <meta name="description" content="Explore a head and neck CT angiography scan with interactive GPU isosurface rendering.">
-    <title>ISOViewer | Head &amp; neck CTA</title>
+    <meta name="description" content="Explore scalar voxel volumes with interactive GPU isosurface rendering.">
+    <title>ISOViewer | GPU isosurface rendering</title>
 </head>
 <body>
     <header class="topbar">
         <div class="brand">ISOViewer</div>
         <div class="study">
-            <h1 id="scan-title">Head &amp; neck CTA</h1>
+            <h1 id="scan-title">Head &amp; Neck CT</h1>
             <p id="scan-description" hidden></p>
         </div>
     </header>
@@ -21,10 +21,15 @@
             <details name="app-menu">
                 <summary>File</summary>
                 <div class="menu-panel">
-                    <button type="button" id="open-scan" disabled>Open scan</button>
-                    <div class="menu-group" role="group" aria-label="CTA detail">
-                        <button type="button" data-quality="preview" aria-pressed="false" disabled>Preview scan</button>
-                        <button type="button" data-quality="detail" aria-pressed="false" disabled>Detailed scan</button>
+                    <button type="button" id="open-scan" disabled>Open volume…</button>
+                    <div class="menu-group" role="group" aria-label="Benchmark dataset">
+                        <button type="button" data-dataset="cta" aria-pressed="false" disabled>Head &amp; Neck CT</button>
+                        <button type="button" data-dataset="kingsnake" aria-pressed="false" disabled>King Snake CT</button>
+                        <button type="button" data-dataset="beetle" aria-pressed="false" disabled>Stag Beetle CT</button>
+                    </div>
+                    <div class="menu-group" role="group" aria-label="Scan detail">
+                        <button type="button" data-detail="preview" aria-pressed="false" disabled>Preview</button>
+                        <button type="button" data-detail="detail" aria-pressed="false" disabled>Detailed</button>
                     </div>
                 </div>
             </details>
@@ -32,7 +37,7 @@
                 <summary>View</summary>
                 <div class="menu-panel">
                     <div class="menu-group" role="group" aria-label="Camera">
-                        <button type="button" data-camera="orbit" aria-pressed="true" disabled>Orbit</button>
+                        <button type="button" data-camera="trackball" aria-pressed="true" disabled>Trackball</button>
                         <button type="button" data-camera="fly" aria-pressed="false" disabled>Fly</button>
                     </div>
                     <div class="menu-group" role="group" aria-label="Color mode">
@@ -43,8 +48,9 @@
                         <button type="button" data-space="world" aria-pressed="true" disabled>World space</button>
                         <button type="button" data-space="grid" aria-pressed="false" disabled>Grid space</button>
                     </div>
-                    <div class="menu-group" role="group" aria-label="Viewport cube">
+                    <div class="menu-group" role="group" aria-label="Camera helpers">
                         <button type="button" id="cube-overlay-orientation" data-cube-overlay="orientation" aria-pressed="false" aria-describedby="orientation-status" disabled>Orientation cube</button>
+                        <button type="button" id="toggle-benchmark-camera-sphere" data-cube-overlay="benchmarks" aria-controls="benchmark-camera-control" aria-pressed="false" disabled>Camera sphere array</button>
                         <p class="field-note" id="orientation-status" hidden>Patient orientation is unavailable for this scan.</p>
                     </div>
                     <div class="menu-group" role="group" aria-label="Overlays">
@@ -61,7 +67,7 @@
                     <button type="button" data-control-panel="render-panel" aria-controls="render-panel" aria-current="true">Rendering</button>
                     <button type="button" data-control-panel="ray-inspection-panel" aria-controls="ray-inspection-panel">Ray inspection</button>
                     <button type="button" data-control-panel="debug-panel" aria-controls="debug-panel">Debug</button>
-                    <button type="button" data-control-panel="kernels-panel" aria-controls="kernels-panel">Kernels</button>
+                    <button type="button" data-control-panel="benchmarks-panel" aria-controls="benchmarks-panel">Benchmarks</button>
                 </div>
             </details>
             <details name="app-menu">
@@ -71,8 +77,15 @@
                     <button type="button" id="open-research" data-dialog="research-dialog">About the research</button>
                 </div>
             </details>
+            <details name="app-menu">
+                <summary>Tuning</summary>
+                <div class="menu-panel">
+                    <button type="button" data-control-panel="camera-sphere-tuning-panel" aria-controls="camera-sphere-tuning-panel">Camera sphere</button>
+                    <button type="button" data-control-panel="ray-inspection-tuning-panel" aria-controls="ray-inspection-tuning-panel">Ray inspection</button>
+                </div>
+            </details>
         </nav>
-        <input id="scan-file" type="file" accept=".nii,.nii.gz" aria-label="Choose a NIfTI scan" hidden>
+        <input id="scan-file" type="file" accept=".nii,.nii.gz,.nrrd,.mha" aria-label="Choose a scalar volume" hidden>
         <section class="viewer" aria-label="Interactive volume viewer">
             <div class="viewport" id="viewport">
                 <canvas class="webgl" tabindex="0" aria-label="3D rendering of the current scan" aria-describedby="navigation-help"></canvas>
@@ -80,8 +93,11 @@
                     <button type="button" id="fit-view" title="Fit scan at the current angle" disabled>Fit</button>
                     <button type="button" id="reset-view" title="Restore the startup angle and fit the scan" disabled>Reset</button>
                 </div>
-                <div id="orientation-control" role="group" aria-label="Align camera to patient orientation" hidden>
+                <div id="orientation-control" class="camera-helper" role="group" aria-label="Align camera to patient orientation" hidden>
                     <canvas id="orientation-cube" width="320" height="320" aria-hidden="true" hidden></canvas>
+                </div>
+                <div id="benchmark-camera-control" class="camera-helper" role="group" aria-label="Camera sphere array" hidden>
+                    <canvas id="benchmark-camera-sphere" width="320" height="320" aria-hidden="true"></canvas>
                 </div>
                 <div class="loading" id="loading" role="status" aria-live="polite">
                     <strong id="loading-title">Starting the viewer</strong>
@@ -204,6 +220,57 @@
                         </div>
                     </section>
 
+                    <section class="control-panel" id="camera-sphere-tuning-panel" aria-labelledby="camera-sphere-tuning-heading" hidden>
+                        <h2 id="camera-sphere-tuning-heading" tabindex="-1">Camera sphere tuning</h2>
+                        <p class="tuning-note">Session only. Framing applies when you select a preset.</p>
+                        <button type="button" class="tuning-reset" id="reset-camera-sphere-tuning">Reset defaults</button>
+                        <div class="tuning-fields"></div>
+                    </section>
+
+                    <section class="control-panel" id="ray-inspection-tuning-panel" aria-labelledby="ray-inspection-tuning-heading" hidden>
+                        <h2 id="ray-inspection-tuning-heading" tabindex="-1">Ray inspection tuning</h2>
+                        <p class="tuning-note">Session only. Preview changes on a selected ray.</p>
+                        <button type="button" class="tuning-reset" id="reset-ray-inspection-tuning">Reset defaults</button>
+                        <div class="tuning-fields"></div>
+                    </section>
+
+                    <section class="control-panel" id="benchmarks-panel" aria-labelledby="benchmarks-heading" hidden>
+                        <h2 id="benchmarks-heading" tabindex="-1">Benchmarks</h2>
+                        <div class="benchmark-toggles">
+                            <label class="check-setting"><input type="checkbox" id="toggle-render-benchmark" aria-controls="render-benchmark"> Rendering</label>
+                            <label class="check-setting"><input type="checkbox" id="toggle-kernels-benchmark" aria-controls="kernels-benchmark"> Preprocessing</label>
+                        </div>
+                        <section class="benchmark-section" id="render-benchmark" aria-labelledby="render-benchmark-heading" hidden>
+                            <h3 id="render-benchmark-heading">Rendering</h3>
+                            <p id="gpu-benchmark-view"></p>
+                            <p id="gpu-benchmark-sample-count"></p>
+                            <div class="benchmark-actions">
+                                <button type="button" id="run-gpu-benchmark" aria-label="Run rendering benchmark" disabled>Run</button>
+                                <button type="button" id="reset-gpu-benchmark" aria-label="Reset rendering benchmark" hidden>Reset</button>
+                            </div>
+                            <table class="benchmark-results" id="gpu-benchmark-results" hidden aria-label="GPU time per frame">
+                                <thead><tr><th scope="col">Run</th><th scope="col">Median (ms/frame)</th><th scope="col">Size (px)</th></tr></thead>
+                                <tbody id="gpu-benchmark-runs"></tbody>
+                            </table>
+                            <p id="gpu-benchmark-status" role="status"></p>
+                        </section>
+                        <section class="benchmark-section" id="kernels-benchmark" aria-labelledby="kernels-benchmark-heading" hidden>
+                            <h3 id="kernels-benchmark-heading">Preprocessing</h3>
+                            <table class="variant-matrix" aria-label="Kernel variants">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Stage</th>
+                                        <th scope="col">Packed</th>
+                                        <th scope="col" id="variant-fused">Fused</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="variant-stages"></tbody>
+                            </table>
+                            <button type="button" id="rebuild-variants" aria-label="Run preprocessing benchmark">Run</button>
+                            <p id="variant-result" role="status"></p>
+                        </section>
+                    </section>
+
                     <section class="control-panel" id="ray-inspection-panel" aria-labelledby="ray-inspection-heading" hidden>
                         <h2 id="ray-inspection-heading" tabindex="-1">Ray inspection</h2>
                         <label class="check-setting"><input type="checkbox" data-config="rayInspectionVisible" aria-controls="ray-inspection"> Enable inspection</label>
@@ -224,47 +291,10 @@
                                     <label class="check-setting ray-option-detail" title="Highlight cells and ray segments rejected by the Bernstein test."><input type="checkbox" data-ray-option="highlightRejections"> Show rejections</label>
                                 </div>
                                 <label class="check-setting"><input type="checkbox" data-ray-option="traceSampling"> Ray sampling</label>
+                                <label class="check-setting"><input type="checkbox" data-ray-option="fills"> Fills</label>
+                                <label class="check-setting"><input type="checkbox" data-ray-option="crossings"> Crossings</label>
                             </div>
-                            <details class="ray-display-options">
-                                <summary>Display options</summary>
-                                <div class="ray-display-settings">
-                                    <label class="check-setting"><input type="checkbox" data-ray-option="fills"> Fills</label>
-                                    <label class="check-setting"><input type="checkbox" data-ray-option="crossings"> Crossings</label>
-                                </div>
-                                <details class="ray-color-options">
-                                    <summary>Colors</summary>
-                                    <div class="ray-color-settings">
-                                        <label>Empty Space <input type="color" data-ray-color="skipColor"></label>
-                                        <label>Empty blocks <input type="color" data-ray-color="skipStartColor"></label>
-                                        <label>Occupied blocks <input type="color" data-ray-color="candidateColor"></label>
-                                        <label>Tested cells <input type="color" data-ray-color="testedColor"></label>
-                                        <label>Rejected cells <input type="color" data-ray-color="rejectedColor"></label>
-                                        <label>Crossings <input type="color" data-ray-color="crossingColor"></label>
-                                        <label>Ray samples <input type="color" data-ray-color="traceColor"></label>
-                                        <label>Entry/Exit points <input type="color" data-ray-color="endpointColor"></label>
-                                        <label title="Applies to the hit marker and the profile isovalue line.">Hit <input type="color" data-ray-color="hitColor"></label>
-                                        <label title="Applies to the unclassified path and untraversed extension.">Neutral path <input type="color" data-ray-color="pathColor"></label>
-                                        <button type="button" id="reset-ray-colors">Reset colors</button>
-                                    </div>
-                                </details>
-                            </details>
                         </div>
-                    </section>
-
-                    <section class="control-panel" id="kernels-panel" aria-labelledby="kernels-heading" hidden>
-                        <h2 id="kernels-heading" tabindex="-1">Kernels</h2>
-                        <table class="variant-matrix" aria-label="Kernel variants">
-                            <thead>
-                                <tr>
-                                    <th scope="col">Stage</th>
-                                    <th scope="col">Packed</th>
-                                    <th scope="col" id="variant-fused">Fused</th>
-                                </tr>
-                            </thead>
-                            <tbody id="variant-stages"></tbody>
-                        </table>
-                        <button type="button" id="rebuild-variants">Rebuild</button>
-                        <p id="variant-result" role="status"></p>
                     </section>
 
                     <section class="control-panel" id="debug-panel" aria-labelledby="debug-heading" hidden>
@@ -324,7 +354,7 @@
             </div>
         </aside>
         <footer class="workstation-status" aria-label="Rendering status">
-            <p id="navigation-help">Drag to orbit · Scroll or pinch to zoom · Right-drag to pan</p>
+            <p id="navigation-help">Drag to rotate · Scroll or pinch to zoom · Right-drag to pan</p>
             <div class="render-details" id="render-details" hidden>
                 <button type="button" id="render-details-toggle" aria-expanded="false" aria-controls="render-readouts">
                     Rendering details <span aria-hidden="true">▾</span>
@@ -351,7 +381,7 @@
             <div><dt>Block grid</dt><dd class="volume-measurement" id="volume-block-grid"></dd></div>
             <div><dt>Block size</dt><dd class="volume-measurement" id="volume-block-size"></dd></div>
         </dl>
-        <p id="volume-resampling" hidden>This local scan is rendered at reduced resolution.</p>
+        <p id="volume-resampling" hidden>This volume is rendered at reduced resolution.</p>
     </dialog>
 
     <dialog id="research-dialog" aria-labelledby="research-title">

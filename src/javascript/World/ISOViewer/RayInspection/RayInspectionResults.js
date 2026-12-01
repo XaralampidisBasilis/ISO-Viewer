@@ -66,10 +66,10 @@ export default class RayInspectionResults
         }
     }
 
-    showProfile(ray, profile, spans, colors)
+    showProfile(ray, profile, spans, tuning)
     {
         const canvas = this.elements['ray-profile']
-        drawRayProfile(canvas, profile, ray, spans, colors)
+        drawRayProfile(canvas, profile, ray, spans, tuning)
         this.elements['ray-profile-end'].textContent = profile.length.toFixed(2)
 
         const kinds = new Set(spans.map(({ kind }) => kind))
@@ -79,7 +79,7 @@ export default class RayInspectionResults
             kinds.has('tested') ? ' Shading marks tested cell intervals.' : '',
         ].join('')
         const hit = ray.hitState === 1
-            ? ` A point with a charcoal outline marks the first hit at ${ray.hitDistance.toFixed(2)} mm with value ${profile.hitValue.toFixed(6)}.`
+            ? ` A marker shows the first hit at ${ray.hitDistance.toFixed(2)} mm with value ${profile.hitValue.toFixed(6)}.`
             : ' No surface hit.'
         canvas.setAttribute('aria-label',
             `Normalized intensity from volume entry to exit. Isovalue ${ray.isovalue.toFixed(3)}.${shading}${hit}`)

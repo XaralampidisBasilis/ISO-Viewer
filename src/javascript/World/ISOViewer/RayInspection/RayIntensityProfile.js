@@ -1,7 +1,7 @@
-import { hitRingColor, spanColorKeys } from './RayInspectionColors'
+import { spanColorKeys } from './RayInspectionColors'
 
 /** Match the MIP inspector's profile, marking ISO's first crossing rather than a maximum. */
-export function drawRayProfile(canvas, profile, ray, spans, colors)
+export function drawRayProfile(canvas, profile, ray, spans, tuning)
 {
     const context = canvas.getContext('2d')
     if (!context) throw new Error('Could not draw the ray intensity profile.')
@@ -39,12 +39,12 @@ export function drawRayProfile(canvas, profile, ray, spans, colors)
     for (const { entry, exit, kind } of spans)
     {
         if (kind === 'unclassified') continue
-        const color = colors[spanColorKeys[kind]]
+        const color = tuning[spanColorKeys[kind]]
         shadeInterval(entry, exit, `${color}40`)
     }
 
-    context.strokeStyle = colors.hitColor
-    context.lineWidth = 4
+    context.strokeStyle = tuning.hitColor
+    context.lineWidth = tuning.isovalueWidth
     context.beginPath()
     context.moveTo(left, y(isovalue))
     context.lineTo(right, y(isovalue))
@@ -68,11 +68,11 @@ export function drawRayProfile(canvas, profile, ray, spans, colors)
 
     const hitX = Math.max(left, Math.min(right, x(hitDistance)))
     const hitY = y(hitValue)
-    context.fillStyle = colors.hitColor
-    context.strokeStyle = hitRingColor
+    context.fillStyle = tuning.hitColor
+    context.strokeStyle = tuning.hitRingColor
     context.lineWidth = 2
     context.beginPath()
-    context.arc(hitX, hitY, 7.5, 0, Math.PI * 2)
+    context.arc(hitX, hitY, tuning.profileHitRadius, 0, Math.PI * 2)
     context.fill()
     context.stroke()
 }

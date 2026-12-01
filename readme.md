@@ -1,55 +1,76 @@
 # ISOViewer
 
-ISOViewer is a browser-based research viewer for **3D medical images**. The demo opens a head-and-neck CT angiogram and lets you explore its isosurfaces by changing the intensity threshold. The renderer uses WebGL2, Three.js, and TensorFlow.js.
+ISOViewer is a browser-based research viewer for **interactive GPU isosurface rendering**. Change the isovalue to explore scalar voxel data, then inspect the surface or follow a single ray through the volume.
 
-[Open the demo](https://xaralampidisbasilis.github.io/ISO-Viewer/) · [Read the paper](https://doi.org/10.1109/BIBE66822.2025.00019) · [Project architecture](ARCHITECTURE.md)
+[Live demo](https://xaralampidisbasilis.github.io/ISO-Viewer/) · [Research paper](https://doi.org/10.1109/BIBE66822.2025.00019) · [Architecture](ARCHITECTURE.md)
 
-## Explore the demo
+![ISOViewer showing the detailed head-and-neck CTA at isovalue 0.350, with rendering controls and the patient orientation cube](static/images/isoviewer-cta.webp)
 
-1. Open the viewer in a browser with GPU-accelerated WebGL2. It starts with a **10.8 MiB preview**. Choose **File → Detailed Scan** to load the 84 MiB source scan or **File → Preview Scan** to switch back.
-2. Drag in **Orbit** mode to rotate, scroll or pinch to zoom, and right-drag to pan. Choose **View → Reset view** to return to the opening angle.
-3. Use the **Isovalue** slider in the left-hand **Render** tab to select a surface at a different normalized intensity. Choose **Normals** or **Curvature** from **View** to inspect the same surface in different ways.
-4. Choose **File → Open scan** to load a single 3D NIfTI file (`.nii` or `.nii.gz`). The file is processed locally in the browser. Choose either bundled scan from **File** to return to the CTA demo.
+*All screenshots show the detailed `CTA-Head-and-Neck.nii.gz` volume at 512 × 512 × 295 voxels.*
 
-The **View** menu also switches between **Light mode** and **Dark mode**. The viewer remembers the choice in that browser. Turn on **Debug → Enable debug** to reveal the diagnostic browser and show missed rays automatically. The viewer resumes the last available diagnostic view or starts with **Traversal steps**. Hover over or select a category to browse its views. Turn debug off or choose **View → Surface** to return to regular rendering. **Help → About the research** has the paper and method summary.
+## Get started
 
-| Settings tab | Controls |
-| --- | --- |
-| **Surface** | Palette, normal estimation, and independent gradient and curvature shading switches |
-| **Render** | Isovalue, interpolation, cell traversal or uniform stepping, and empty-space skipping |
+1. Open ISOViewer in a browser with hardware-accelerated WebGL2. It starts with a 10.8 MiB CTA preview. Choose **Detailed** under **File** for the full-resolution CTA.
+2. With the default **Trackball** controls, drag to rotate, scroll or pinch to zoom, and right-drag to pan. Choose **View → Fly** for first-person navigation. Use **Fit** to frame the volume and **Reset** to restore its opening angle.
+3. Move the **Isovalue** slider or enter a normalized value from 0 to 1. **Controls → Rendering** selects the interpolation, ray traversal, and empty-space skipping settings.
+4. Choose a benchmark under **File** or use **File → Open volume…** to load a local file. Local files are processed in the browser.
 
-In **Fly** mode, click the viewport to focus it. Drag to look around. Use **W/A/S/D** to move, **R/F** to move up or down, **Q/E** to roll, and the **arrow keys** to rotate. Hold **Space** to speed up or **Shift** to slow down.
+Use **View → Fly** for keyboard navigation, or click a face on the orientation cube to align the camera when patient orientation is available. The **Capture PNG** button exports the viewport. **Rendering details** shows the voxel grid, block grid, and draw-buffer size.
 
-Under **Debug → Traversal counters**, **Texture fetches** shows the per-ray total for **Volume fetches**, **Occupancy fetches**, and **Distance-map fetches**. These views share a Turbo color scale and count shader sampling calls, including reads during hit refinement and gradient evaluation. The numbered legend in the viewport shows the scale for the active counter. Zero appears black and counts above the reference range fade toward white. **Intersection tests** includes sign-change checks in uniform stepping. **Root solves** counts calls to the hit solver, and **Bernstein rejections** counts cells culled before a root test.
+## Inspect the rendering
 
-The lower-left status bar shows the voxel and block grids and the rendered **View size** in pixels. View size updates during camera motion and window resizing. Open **Help → Volume parameters** for the scan source, detail level, voxel spacing, and block size. Turn on **Measure FPS** to sample continuously at rest. Turn it off to return to rendering on demand.
+### Surface normals and curvature
 
-## Diagnostic views
+Under **Controls → Shading → View**, choose **Normals** to color the surface by orientation or **Curvature** to highlight how it bends. The two captures use the same camera and isovalue.
 
 | Surface normals | Principal curvatures |
+| :---: | :---: |
+| ![Surface normal directions encoded as color on the detailed CTA](static/images/cta-surface-normals.webp) | ![Principal curvatures highlighting the detailed CTA’s edges and fine structures](static/images/cta-surface-curvature.webp) |
+
+### Ray inspection
+
+Open **Controls → Ray inspection**, enable inspection, then choose **Select ray** and click a point in the viewport. Rotate the view to see the frozen ray from the side. The overlay marks skipped regions, tested cells, and the first hit. **Ray results** shows traversal counts and the sampled intensity profile.
+
+![A selected ray across the detailed CTA, with entry, hit, and exit markers, a shaded intensity profile, and traversal counts](static/images/cta-ray-inspector.webp)
+
+### Texture-fetch diagnostics
+
+Open **Controls → Debug**, enable debug, and choose **Counters → Texture fetches**. The heatmap totals instrumented volume, occupancy, and distance-map reads per pixel. The individual counters, intersection tests, root solves, and Bernstein rejections are available in the same panel. Edit the legend maximum to bring out differences across the image.
+
+![Debug view of per-pixel texture fetches on the detailed CTA, with the color scale set to 120](static/images/cta-texture-fetches.webp)
+
+## Volumes and benchmarks
+
+| Local format | Supported files |
 | --- | --- |
-| ![The CTA isosurface colored by the direction of its surface normals](static/images/cta-normals.webp) | ![The same CTA isosurface colored by its principal curvatures](static/images/cta-curvatures.webp) |
+| **NIfTI** | Single-file scalar volumes, `.nii` or `.nii.gz` |
+| **NRRD** | Attached scalar volumes with raw or gzip encoding, `.nrrd` |
+| **MetaImage** | Embedded binary scalar volumes with raw or zlib-compressed data, `.mha` |
 
-Both images use the same high-detail grid, camera, and isovalue. The normal view encodes surface orientation. The curvature view highlights how the surface bends based on its two principal curvatures.
+Choose a benchmark under **File**, then use the shared **Preview / Detailed** control. The selected detail level carries over when you switch benchmarks. The table shows the stored grids.
 
-## How the renderer works
+| Benchmark | Preview grid | Detailed grid |
+| --- | --- | --- |
+| Head & Neck CT | 256 × 256 × 148 | 512 × 512 × 295 |
+| King Snake CT | 256 × 256 × 198 | 512 × 512 × 397 |
+| Stag Beetle CT | 256 × 256 × 152 | 512 × 512 × 304 |
 
-1. **Prepare the volume.** TensorFlow.js WebGL kernels prepare the interpolation texture and bounds for groups of cells. When the isovalue changes, the bounds identify which blocks could contain the surface.
-2. **Skip empty space.** The renderer clips rays to the occupied bounds and uses distance maps to advance over empty blocks. An optional Bernstein coefficient test rejects cell segments that cannot contain a crossing.
-3. **Find and shade the intersection.** In cell-traversal mode, the fragment shader solves for the nearest surface crossing within a cell. The viewer shades that first hit directly from the volume data without building a triangle mesh.
+ISOViewer may resample the detailed king snake and stag beetle to fit its voxel budget. **Rendering details** shows the grid actually rendered. [Dataset provenance](static/data/deakin-2020/README.md)
 
-The [architecture guide](ARCHITECTURE.md) describes the GPU pipeline, texture formats, and acceleration methods in more detail.
+Use **View → Camera benchmarks** for repeatable viewpoints. **Controls → Benchmarks** measures GPU frame time and reports preprocessing time and peak TensorFlow.js texture memory. For comparisons, keep the dataset, isovalue, camera, and draw-buffer size fixed. Turn off diagnostics, ray inspection, and wireframes before timing the surface.
+
+## How it works
+
+TensorFlow.js prepares interpolation features and conservative intensity bounds for blocks of cells. A WebGL2 fragment shader uses distance maps to skip empty regions and can reject cell segments using Bernstein bounds. The cell-roots mode solves for the nearest crossing and shades it directly from the voxel field. Three.js manages the scene and camera. [Architecture and validation guide](ARCHITECTURE.md)
 
 ## Run locally
-
-Use a recent Node.js release and a browser with GPU-accelerated WebGL2.
 
 ```bash
 npm ci
 npm run dev
 ```
 
-Open the address printed by Vite. Run `npm run build` to regenerate the GitHub Pages build in `docs/`. To recreate the preview volume from the bundled CTA, run `node scripts/generate-cta-preview.mjs` before building.
+Open the address printed by Vite. Run `npm run build` to generate the GitHub Pages site in `docs/`.
 
 ## Publication
 
@@ -57,8 +78,8 @@ Open the address printed by Vite. Run `npm run build` to regenerate the GitHub P
 
 Vasileios Lazaros Charalampidis, M. Louis Handoko, Eduard Ródenas-Alesinao, Folkert W. Asselbergs, Konstantinos Votis, Paschalis Bizopoulos, and Andreas Triantafyllidis. IEEE BIBE 2025, pp. 63–70.
 
-The paper reports 25–45 FPS on the cardiac CT volumes used in the study and up to a 1.5× speedup from Bernstein-based early rejection in its reported tests. The current demo applies the rendering approach to a head-and-neck CTA. [Published paper](https://doi.org/10.1109/BIBE66822.2025.00019) · [Open-access manuscript](https://discovery.ucl.ac.uk/id/eprint/10227221/)
+[Published paper](https://doi.org/10.1109/BIBE66822.2025.00019) · [Open-access manuscript](https://discovery.ucl.ac.uk/id/eprint/10227221/)
 
 ## License
 
-[MIT License](LICENSE.txt)
+[MIT License](LICENSE.txt) for the application. [Benchmark data notices](static/data/deakin-2020/README.md)

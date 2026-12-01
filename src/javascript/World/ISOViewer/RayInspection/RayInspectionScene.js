@@ -3,12 +3,9 @@ import { LineMaterial } from 'three/addons/lines/LineMaterial.js'
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js'
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js'
 import { appendBox, boxCrossingDistances, splitPathSpans } from './RayInspectionGeometry'
-import { hitRingColor, rayColor, spanColorKeys } from './RayInspectionColors'
+import { rayColor, spanColorKeys } from './RayInspectionColors'
 
 const boundaryTolerance = 1e-5
-const wireframeWidth = 1.5
-const candidateWireframeWidth = 1.75
-const testedCellFillOpacity = 0.07
 const layerNames = [
     'skipRegions', 'skipRegionFill', 'skipStartBlocks', 'skipStartBlockFill',
     'candidateBlocks', 'candidateBlockFill', 'testedCells', 'testedCellFill', 'rejectedCells', 'rejectedCellFill',
@@ -16,11 +13,11 @@ const layerNames = [
     'path', 'extension', 'bounds', 'hit', 'hitLabel', 'labels',
 ]
 
-function useScreenSpaceDashes(material)
+function useScreenSpaceDashes(material, { dashSize, gapSize })
 {
     material.dashed = true
-    material.dashSize = 6
-    material.gapSize = 4
+    material.dashSize = dashSize
+    material.gapSize = gapSize
 
     // Use the projected length after near-plane trimming. Multiplying by clip.w
     // and undoing it in the fragment keeps the pattern linear under perspective.
@@ -40,9 +37,9 @@ function useScreenSpaceDashes(material)
 /** Creates and disposes the viewport geometry for a decoded ray. */
 export default class RayInspectionScene
 {
-    constructor(mesh, colors)
+    constructor(mesh, tuning)
     {
-        this.colors = colors
+        this.tuning = tuning
         this.group = new THREE.Group()
         this.group.visible = false
         this.layers = {}
@@ -73,7 +70,8 @@ export default class RayInspectionScene
 
     drawWireframes(ray)
     {
-        const { candidateColor, skipColor, skipStartColor, testedColor } = this.colors
+        const tuning = this.tuning
+        const { candidateColor, skipColor, skipStartColor, testedColor } = tuning
         const gridSize = this.dimensions.toArray()
         const boxPositions = (regions, edges) =>
         {
@@ -82,11 +80,11 @@ export default class RayInspectionScene
             return positions
         }
 
-        this.addBoxFill('skipRegionFill', ray.skipRegions, skipColor, 0.06)
-        this.addBoxFill('candidateBlockFill', ray.uniqueBlocks, candidateColor, 0.05)
-        this.addBoxFill('testedCellFill', ray.uniqueTestedCells, testedColor, testedCellFillOpacity)
-        this.addBoxFill('rejectedCellFill', ray.uniqueRejectedCells, testedColor, testedCellFillOpacity)
-        this.addLines('skipRegions', boxPositions(ray.skipRegions), skipColor, 2, 10, 0.8)
+        this.addBoxFill('skipRegionFill', ray.skipRegions, skipColor, tuning.skipFill / 100)
+        this.addBoxFill('candidateBlockFill', ray.uniqueBlocks, candidateColor, tuning.candidateFill / 100)
+        this.addBoxFill('testedCellFill', ray.uniqueTestedCells, testedColor, tuning.testedFill / 100)
+        this.addBoxFill('rejectedCellFill', ray.uniqueRejectedCells, testedColor, tuning.testedFill / 100)
+        this.addLines('skipRegions', boxPositions(ray.skipRegions), skipColor, tuning.skipWidth, 10, tuning.skipOpacity / 100)
 
         // A single-block skip already has an outline and fill in the Empty Space layer.
         const skipStartBlocks = []
@@ -97,31 +95,32 @@ export default class RayInspectionScene
             const coincident = startMinimum.every((value, axis) => value === minimum[axis] && startMaximum[axis] === maximum[axis])
             if (!coincident) skipStartBlocks.push({ minimum: startMinimum, maximum: startMaximum, entry, exit })
         }
-        this.addBoxFill('skipStartBlockFill', skipStartBlocks, skipStartColor, 0.05)
-        this.addLines('skipStartBlocks', boxPositions(skipStartBlocks), skipStartColor, wireframeWidth, 10.25, 0.9)
-        this.addLines('candidateBlocks', boxPositions(ray.uniqueBlocks), candidateColor, candidateWireframeWidth, 10, 0.8)
+        this.addBoxFill('skipStartBlockFill', skipStartBlocks, skipStartColor, tuning.skipStartFill / 100)
+        this.addLines('skipStartBlocks', boxPositions(skipStartBlocks), skipStartColor, tuning.skipStartWidth, 10.25, tuning.skipStartOpacity / 100)
+        this.addLines('candidateBlocks', boxPositions(ray.uniqueBlocks), candidateColor, tuning.candidateWidth, 10, tuning.candidateOpacity / 100)
         // Both outcomes are visible together. Give root-tested cells their shared edges.
         const cellEdges = new Set()
-        this.addLines('testedCells', boxPositions(ray.uniqueTestedCells, cellEdges), testedColor, wireframeWidth, 10.5)
-        this.addLines('rejectedCells', boxPositions(ray.uniqueRejectedCells, cellEdges), testedColor, wireframeWidth, 10.4)
+        this.addLines('testedCells', boxPositions(ray.uniqueTestedCells, cellEdges), testedColor, tuning.testedWidth, 10.5, tuning.testedOpacity / 100)
+        this.addLines('rejectedCells', boxPositions(ray.uniqueRejectedCells, cellEdges), testedColor, tuning.testedWidth, 10.4)
 
         return skipStartBlocks
     }
 
     styleHighlights(startBlocks, rejections)
     {
-        const color = rejections ? this.colors.rejectedColor : this.colors.testedColor
+        const color = rejections ? this.tuning.rejectedColor : this.tuning.testedColor
         const outline = this.layers.rejectedCells.children[0]?.material
         const fill = this.layers.rejectedCellFill.children[0]?.material
         if (outline)
         {
             outline.color.set(color)
-            outline.opacity = rejections ? 0.85 : 1
+            outline.linewidth = rejections ? this.tuning.rejectedWidth : this.tuning.testedWidth
+            outline.opacity = (rejections ? this.tuning.rejectedOpacity : this.tuning.testedOpacity) / 100
         }
         if (fill)
         {
             fill.color.set(color)
-            fill.opacity = rejections ? 0.03 : testedCellFillOpacity
+            fill.opacity = (rejections ? this.tuning.rejectedFill : this.tuning.testedFill) / 100
         }
         this.stylePathHighlight('startBlocks', startBlocks, 'skipColor', 'skipStartColor')
         this.stylePathHighlight('rejections', rejections, 'testedColor', 'rejectedColor')
@@ -135,7 +134,7 @@ export default class RayInspectionScene
         const { geometry } = this.layers.path.children[0]
         const start = geometry.getAttribute('instanceColorStart')
         const end = geometry.getAttribute('instanceColorEnd')
-        const { r, g, b } = new THREE.Color(this.colors[enabled ? highlightColor : baseColor])
+        const { r, g, b } = new THREE.Color(this.tuning[enabled ? highlightColor : baseColor])
         for (const index of highlight.segments)
         {
             start.setXYZ(index, r, g, b)
@@ -169,7 +168,7 @@ export default class RayInspectionScene
         }
 
         const spanRGB = Object.fromEntries(Object.entries(spanColorKeys).map(([kind, key]) =>
-            [kind, new THREE.Color(this.colors[key]).toArray()]))
+            [kind, new THREE.Color(this.tuning[key]).toArray()]))
         const pathPositions = [], pathColors = []
         for (const [index, { entry, exit, kind, highlight }] of spans.entries())
         {
@@ -178,12 +177,12 @@ export default class RayInspectionScene
             pathColors.push(...rgb, ...rgb)
             if (highlight) this.pathHighlights[highlight].segments.push(index)
         }
-        this.addLines('path', pathPositions, rayColor, 2, 11, 1, pathColors)
+        this.addLines('path', pathPositions, rayColor, this.tuning.pathWidth, 11, this.tuning.pathOpacity / 100, pathColors)
         const extension = []
         for (const [start, end] of [[ray.volumeEntry, ray.start], [ray.end, ray.volumeExit]])
             if (end > start) extension.push(...pointAt(start).toArray(), ...pointAt(end).toArray())
-        const dashed = this.addLines('extension', extension, this.colors.pathColor, 2, 11, 0.22)
-        if (dashed) useScreenSpaceDashes(dashed.material)
+        const dashed = this.addLines('extension', extension, this.tuning.pathColor, this.tuning.extensionWidth, 11, this.tuning.extensionOpacity / 100)
+        if (dashed) useScreenSpaceDashes(dashed.material, this.tuning)
     }
 
     drawMarkers(ray, pointAt, emptyBlocks)
@@ -208,7 +207,7 @@ export default class RayInspectionScene
             boxCrossingDistances(ray.origin, ray.direction, block))))
 
         if (ray.uniformStepping)
-            this.addCrossings('traceSamples', ray.traceSamples.map(({ position }) => this.local(position)), this.colors.traceColor, 13)
+            this.addCrossings('traceSamples', ray.traceSamples.map(({ position }) => this.local(position)), this.tuning.traceColor, 13, this.tuning.traceSize)
         if (ray.usesCells)
         {
             const points = crossingPoints(ray.testedCells.map(({ exit }) => exit))
@@ -224,7 +223,8 @@ export default class RayInspectionScene
         if (ray.hitState === 1)
         {
             const hit = this.local(ray.hit)
-            this.addPoints('hit', [hit], this.colors.hitColor, 13, 16, { centerSize: 10, rimColor: hitRingColor })
+            const { hitColor, hitSize, hitRingColor } = this.tuning
+            this.addPoints('hit', [hit], hitColor, hitSize, 16, { centerSize: hitSize * 10 / 13, rimColor: hitRingColor })
             this.addLabel('hitLabel', hit, 'Hit', 0, 18)
         }
     }
@@ -257,9 +257,9 @@ export default class RayInspectionScene
         this.layers[layer].add(boxes)
     }
 
-    addCrossings(layer, positions, color = this.colors.crossingColor, order = 14)
+    addCrossings(layer, positions, color = this.tuning.crossingColor, order = 14, size = this.tuning.crossingSize)
     {
-        this.addPoints(layer, positions, color, 9, order, { centerSize: 6 })
+        this.addPoints(layer, positions, color, size, order, { centerSize: size * 2 / 3 })
     }
 
     addLines(layer, positions, color, linewidth, order, opacity = 1, colors)
@@ -325,7 +325,7 @@ export default class RayInspectionScene
             this.endpointTexture = new THREE.CanvasTexture(canvas)
             this.endpointTexture.colorSpace = THREE.SRGBColorSpace
         }
-        this.addPoints('bounds', positions, this.colors.endpointColor, 11, 15, { map: this.endpointTexture })
+        this.addPoints('bounds', positions, this.tuning.endpointColor, this.tuning.endpointSize, 15, { map: this.endpointTexture })
     }
 
     addLabel(layer, position, text, offsetY, offsetX = 0)

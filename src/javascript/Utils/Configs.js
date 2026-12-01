@@ -18,7 +18,7 @@ const choices = {
     diagnosticView: [0, ...debugViewIds],
     rootSolverMethod: [1, 2, 3, 4],
     coordinateSpace: ['world', 'grid'],
-    cubeOverlay: ['none', 'orientation'],
+    cubeOverlay: ['none', 'orientation', 'benchmarks'],
 }
 
 export default class Configs extends EventEmitter
@@ -30,6 +30,7 @@ export default class Configs extends EventEmitter
     static IntersectionTests = choices.intersectionTest
     static SkippingStrategies = choices.skippingStrategy
     static SkippingMethods = choices.skippingMethod
+    static DefaultIsovalue = 0.35
 
     constructor()
     {
@@ -39,7 +40,7 @@ export default class Configs extends EventEmitter
             downscaleFactor: 1,
             unpackedPreprocessing: false,
             preprocessingVariants: null,
-            isosurfaceValue: 0.35,
+            isosurfaceValue: Configs.DefaultIsovalue,
             interpolationMethod: 'tricubicCsébfalvi',
             gradientsMethod: 'triquadraticBspline',
             marchingMethod: 'digitalDifferentialAnalyzer',

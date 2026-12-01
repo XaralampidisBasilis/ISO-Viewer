@@ -3,6 +3,9 @@ import TraversalLegend from './Utils/TraversalLegend'
 import { debugViews, debugViewSources, polynomialDebugGroups, debugViewUnavailableReason } from './Utils/DebugViews'
 import { activeVariants, variantStages } from './Computes/Variants'
 import { propagationBudgetActive, propagationBudgets, propagationMaximums } from './Utils/Propagation'
+import { gpuBenchmarkSampleCount } from './Utils/GpuBenchmark'
+import setupCameraSphereTuning from './Utils/CameraSphereTuning'
+import { datasetQualities } from './sources'
 
 const overlayControls = [
     ['toggle-occupancy-wireframe', 'occupancyWireframeVisible'],
@@ -19,7 +22,8 @@ export default class GUI
     {
         this.elements = Object.fromEntries(Array.from(document.querySelectorAll('[id]'), element => [element.id, element]))
         this.fields = Array.from(document.querySelectorAll('[data-config]'))
-        this.qualityButtons = Array.from(document.querySelectorAll('[data-quality]'))
+        this.datasetButtons = Array.from(document.querySelectorAll('[data-dataset]'))
+        this.detailButtons = Array.from(document.querySelectorAll('[data-detail]'))
         this.cameraButtons = Array.from(document.querySelectorAll('[data-camera]'))
         this.spaceButtons = Array.from(document.querySelectorAll('[data-space]'))
         this.cubeButtons = Array.from(document.querySelectorAll('[data-cube-overlay]'))
@@ -28,7 +32,7 @@ export default class GUI
         this.setupDebugBrowser()
         this.setupMenu()
         this.setupFullscreen()
-        this.setupVariants()
+        this.setupBenchmarks()
 
         for (const name of Configs.Colormaps)
             this.elements.colormap.add(new Option(name[0].toUpperCase() + name.slice(1), name))
@@ -42,10 +46,22 @@ export default class GUI
         element.addEventListener(name, listener, { signal: this.listeners.signal })
     }
 
-    setupVariants()
+    setupBenchmarks()
     {
         const elements = this.elements
         this.listen(elements['rebuild-variants'], 'click', () => this.runVariants())
+
+        for (const id of ['toggle-render-benchmark', 'toggle-kernels-benchmark'])
+        {
+            const toggle = elements[id]
+            const section = elements[toggle.getAttribute('aria-controls')]
+            const update = () =>
+            {
+                section.hidden = !toggle.checked
+            }
+            this.listen(toggle, 'change', update)
+            update()
+        }
     }
 
     setupPropagation()
@@ -353,6 +369,8 @@ export default class GUI
                 }
 
                 const panel = this.elements[button.dataset.controlPanel]
+                if (panel.id === 'camera-sphere-tuning-panel' && this.experience?.ready && !this.experience.loading)
+                    this.experience.configs.set('cubeOverlay', 'benchmarks')
                 panel.querySelector('h2').focus()
             })
         }
@@ -393,6 +411,7 @@ export default class GUI
         for (const button of this.themeButtons)
             button.setAttribute('aria-pressed', String(button.dataset.theme === theme))
         document.querySelector('meta[name="theme-color"]').content = getComputedStyle(root).getPropertyValue('--titlebar').trim()
+        this.syncCameraSphereTuning?.()
         this.experience?.invalidate()
     }
 
@@ -543,10 +562,25 @@ export default class GUI
                 if (visible && key === 'occupancyWireframeVisible') this.setDiagnosticView(0)
             })
         this.setupRenderingDetails()
+        this.setupGpuBenchmark()
+        this.syncCameraSphereTuning = setupCameraSphereTuning(this.elements['camera-sphere-tuning-panel'], renderer.cameraSphereArray,
+            () => experience.invalidate(), this.listeners.signal)
         renderer.on('resize.gui', () => this.updateViewSize())
+        renderer.benchmark.on('change.gui', () => this.updateGpuBenchmark())
 
-        for (const button of this.qualityButtons)
-            this.listen(button, 'click', () => experience.loadQuality(button.dataset.quality))
+        for (const button of this.datasetButtons)
+            this.listen(button, 'click', () =>
+            {
+                const detail = this.selectedDataset()?.detail ?? 'preview'
+                experience.loadQuality(datasetQualities[button.dataset.dataset][detail])
+            })
+
+        for (const button of this.detailButtons)
+            this.listen(button, 'click', () =>
+            {
+                const selection = this.selectedDataset()
+                if (selection) experience.loadQuality(datasetQualities[selection.dataset][button.dataset.detail])
+            })
 
         for (const button of this.spaceButtons)
             this.listen(button, 'click', () => configs.set('coordinateSpace', button.dataset.space))
@@ -573,6 +607,7 @@ export default class GUI
 
         this.updateNavigationHelp()
         this.updateViewSize()
+        this.updateGpuBenchmark()
         this.sync()
     }
 
@@ -653,6 +688,72 @@ export default class GUI
         })
     }
 
+    setupGpuBenchmark()
+    {
+        const { benchmark } = this.experience.renderer
+        const runButton = this.elements['run-gpu-benchmark']
+        if (benchmark.extension)
+            this.elements['gpu-benchmark-sample-count'].textContent = `Sample count per run · ${gpuBenchmarkSampleCount} frames after warm-up`
+
+        this.listen(runButton, 'click', () =>
+        {
+            if (benchmark.run)
+            {
+                benchmark.stop('Benchmark canceled.')
+                return
+            }
+
+            try
+            {
+                this.experience.startGpuBenchmark()
+            }
+            catch (error)
+            {
+                this.elements['gpu-benchmark-status'].textContent = error.message
+            }
+        })
+        this.listen(this.elements['reset-gpu-benchmark'], 'click', () =>
+        {
+            benchmark.reset()
+            runButton.focus()
+        })
+    }
+
+    updateGpuBenchmark()
+    {
+        if (!this.experience) return
+
+        const { ready, renderer } = this.experience
+        const { history, run, extension, message } = renderer.benchmark
+        const elements = this.elements
+        const busy = elements['settings-fields'].disabled
+        const runButton = elements['run-gpu-benchmark']
+        runButton.disabled = !ready || !extension || busy
+        const action = run ? 'Cancel' : 'Run'
+        runButton.textContent = action
+        runButton.setAttribute('aria-label', `${action} rendering benchmark`)
+        elements['reset-gpu-benchmark'].hidden = !history.length
+        elements['reset-gpu-benchmark'].disabled = Boolean(run) || busy
+        elements['gpu-benchmark-results'].hidden = !history.length
+
+        elements['gpu-benchmark-view'].textContent = run
+            ? `Current run · ${run.target.width} × ${run.target.height} px`
+            : extension ? 'Each run uses the current camera and full viewport resolution.' : ''
+        elements['gpu-benchmark-status'].textContent = message
+
+        elements['gpu-benchmark-runs'].replaceChildren(...history.map(result =>
+        {
+            const row = document.createElement('tr')
+            const label = document.createElement('th')
+            label.scope = 'row'
+            label.textContent = `Run ${result.number}`
+            row.append(label)
+            row.insertCell().textContent = result.median.toFixed(2)
+            row.insertCell().textContent = `${result.width} × ${result.height}`
+            return row
+        }))
+    }
+
     updateViewSize()
     {
         const { drawingBufferWidth, drawingBufferHeight } = this.experience.context
@@ -665,8 +766,8 @@ export default class GUI
     {
         const fly = this.experience.camera.mode === 'fly'
         const hint = this.touchInput.matches
-            ? (fly ? 'Drag to look · Pinch to zoom' : 'Drag to orbit · Pinch to zoom · Pan with two fingers')
-            : (fly ? 'Click the viewport to focus · WASD to move · R/F to rise or descend · Drag or use arrow keys to look · Q/E to roll · Hold Space for speed or Shift for precision' : 'Drag to orbit · Scroll to zoom · Right-drag to pan')
+            ? (fly ? 'Drag to look · Pinch to zoom' : 'Drag to rotate · Pinch to zoom · Pan with two fingers')
+            : (fly ? 'Click the viewport to focus · WASD to move · R/F to rise or descend · Drag or use arrow keys to look · Q/E to roll · Hold Space for speed or Shift for precision' : 'Drag to rotate · Scroll to zoom · Right-drag to pan')
         this.elements['navigation-help'].textContent = hint
     }
 
@@ -680,6 +781,15 @@ export default class GUI
     {
         this.elements['isovalue-timing'].textContent = elapsed == null ? ''
             : `Compute time · ${elapsed.toLocaleString(undefined, { maximumFractionDigits: 1 })} ms`
+    }
+
+    selectedDataset()
+    {
+        const quality = this.experience?.quality
+        for (const [dataset, choices] of Object.entries(datasetQualities))
+            for (const [detail, key] of Object.entries(choices))
+                if (key === quality) return { dataset, detail }
+        return null
     }
 
     sync()
@@ -708,8 +818,11 @@ export default class GUI
 
         this.syncPropagation()
         this.counterLegend.update(this.experience.world.viewer.material.uniforms.u_debug.value)
-        for (const button of this.qualityButtons)
-            button.setAttribute('aria-pressed', String(button.dataset.quality === quality))
+        const selection = this.selectedDataset()
+        for (const button of this.datasetButtons)
+            button.setAttribute('aria-pressed', String(button.dataset.dataset === selection?.dataset))
+        for (const button of this.detailButtons)
+            button.setAttribute('aria-pressed', String(button.dataset.detail === selection?.detail))
 
         const { dimensions, spacing } = computes.volumeMap
 
@@ -736,6 +849,7 @@ export default class GUI
     {
         this.elements['settings-fields'].disabled = busy
         this.elements['threshold-controls'].disabled = busy
+        this.updateGpuBenchmark()
         this.updateDebugControls()
         this.elements['open-scan'].disabled = busy
         const cameraUnavailable = !this.experience?.ready || this.experience.measuringVariants
@@ -744,14 +858,14 @@ export default class GUI
         this.elements['fit-view'].disabled = cameraUnavailable
         for (const button of this.cameraButtons) button.disabled = cameraUnavailable
         for (const button of this.spaceButtons) button.disabled = busy || cameraUnavailable
-        for (const button of this.qualityButtons) button.disabled = busy
+        for (const button of this.datasetButtons) button.disabled = busy
+        const detailUnavailable = busy || !this.selectedDataset()
+        for (const button of this.detailButtons) button.disabled = detailUnavailable
     }
 
-    startScanLoad(file)
+    startScanLoad(description)
     {
-        this.elements['loading-description'].textContent = file
-            ? 'Opening a NIfTI file from this device'
-            : 'Head & neck CT angiography'
+        this.elements['loading-description'].textContent = description
         this.elements.retry.hidden = true
         this.elements.loading.hidden = false
     }
@@ -777,18 +891,17 @@ export default class GUI
         else bar.removeAttribute('value')
     }
 
-    ready(quality)
+    ready()
     {
         this.elements.loading.hidden = true
         this.elements['quality-notice'].hidden = true
-        const local = quality === 'local'
-        this.elements['scan-title'].textContent = local ? 'Local NIfTI' : 'Head & neck CTA'
-        this.elements['scan-description'].textContent = local ? this.experience.scanName : ''
-        this.elements['scan-description'].hidden = !local
-        this.elements['volume-source'].textContent = local ? this.experience.scanName : 'Head & neck CTA'
-        const qualityLabel = local ? 'Local scan' : quality === 'detail' ? 'Detailed scan' : 'Preview scan'
-        this.elements['volume-detail'].textContent = qualityLabel
-        this.elements['volume-resampling'].hidden = !local || this.experience.configs.downscaleFactor >= 1
+        const { scanTitle, scanName, scanDescription, scanDetail, configs } = this.experience
+        this.elements['scan-title'].textContent = scanTitle
+        this.elements['scan-description'].textContent = scanDescription
+        this.elements['scan-description'].hidden = !scanDescription
+        this.elements['volume-source'].textContent = scanName ?? scanTitle
+        this.elements['volume-detail'].textContent = scanDetail
+        this.elements['volume-resampling'].hidden = configs.downscaleFactor >= 1
         this.busy(false)
         this.sync()
     }
@@ -822,6 +935,7 @@ export default class GUI
     destroy()
     {
         this.experience?.renderer.off('resize.gui')
+        this.experience?.renderer.benchmark.off('change.gui')
         this.listeners.abort()
     }
 }

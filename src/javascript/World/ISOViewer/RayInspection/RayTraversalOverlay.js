@@ -3,11 +3,11 @@ import RayInspectionGpu from './RayInspectionGpu'
 import RayInspectionResults from './RayInspectionResults'
 import RayInspectionScene from './RayInspectionScene'
 import { decodeRayCapture } from './RayInspectionCapture'
-import { defaultRayColors } from './RayInspectionColors'
+import setupRayInspectionTuning, { rayInspectionDefaults } from './RayInspectionTuning'
 
 export { candidateColor, rayColor, skipColor } from './RayInspectionColors'
 
-const chooseRay = 'Select ray, then click the scan. Orbit to inspect the path from the side.'
+const chooseRay = 'Select ray, then click the scan. Rotate the view to inspect the path from the side.'
 const captureDefines = [
     'MARCHING_METHOD', 'TRACE_SPACING', 'TRACE_STEPS_PER_CELL', 'INTERPOLATION_METHOD', 'INTERSECTION_TEST',
     'SKIPPING_STRATEGY', 'SKIPPING_METHOD', 'SKIPPING_ENABLED', 'BBOX_ENABLED', 'BERNSTEIN_ENABLED',
@@ -34,9 +34,8 @@ export default class RayTraversalOverlay
         this.results = new RayInspectionResults(this.elements)
         this.gpu = new RayInspectionGpu(viewer, experience)
         this.displayControls = Array.from(this.panel.querySelectorAll('[data-ray-option]'))
-        this.colorControls = Array.from(this.panel.querySelectorAll('[data-ray-color]'))
-        this.colors = { ...defaultRayColors }
-        this.syncColorControls()
+        this.tuning = { ...rayInspectionDefaults }
+        this.tuningDirty = false
         this.preferences = {
             blockSkipping: true,
             cellTraversal: true,
@@ -47,7 +46,13 @@ export default class RayTraversalOverlay
             highlightRejections: false,
         }
 
-        this.scene = new RayInspectionScene(viewer.mesh, this.colors)
+        this.scene = new RayInspectionScene(viewer.mesh, this.tuning)
+        setupRayInspectionTuning(this.elements['ray-inspection-tuning-panel'], this.tuning, changes =>
+        {
+            Object.assign(this.tuning, changes)
+            this.tuningDirty = true
+            experience.invalidate()
+        }, experience.abort.signal)
 
         this.bindControls()
     }
@@ -65,22 +70,8 @@ export default class RayTraversalOverlay
         }, options)
         this.elements['toggle-ray-results'].addEventListener('click', () =>
             this.results.setExpanded(this.elements['ray-results-body'].hidden), options)
-        this.elements['reset-ray-colors'].addEventListener('click', () =>
-        {
-            Object.assign(this.colors, defaultRayColors)
-            this.syncColorControls()
-            this.applyColors()
-        }, options)
         this.panel.addEventListener('change', ({ target }) =>
         {
-            const color = target.dataset.rayColor
-            if (color)
-            {
-                this.colors[color] = target.value
-                this.applyColors()
-                return
-            }
-
             const option = target.dataset.rayOption
             if (!option) return
 
@@ -94,7 +85,7 @@ export default class RayTraversalOverlay
             if (!this.selecting || !event.isPrimary || event.button !== 0) return
             if (this.selectionBlocked()) return
 
-            // Consume the selection gesture before orbit/fly controls receive it.
+            // Consume the selection gesture before the camera controls receive it.
             event.preventDefault()
             event.stopImmediatePropagation()
             this.select(event.clientX, event.clientY)
@@ -257,9 +248,14 @@ export default class RayTraversalOverlay
         })
     }
 
-    /** Run after map updates and only when a selected ray needs capture. */
+    /** Apply display edits once per frame and refresh the capture when traversal changes. */
     update()
     {
+        if (this.tuningDirty)
+        {
+            this.tuningDirty = false
+            this.applyTuning()
+        }
         const { loading, applying, configs } = this.experience
         if (!this.dirty || loading || applying || !this.selection) return
         if (!configs.rayInspectionVisible) return
@@ -320,26 +316,20 @@ export default class RayTraversalOverlay
     {
         const ray = this.captureResult
         const spans = this.preferences.cellTraversal ? ray.spans : ray.coarseSpans
-        this.results.showProfile(ray, this.profile, spans, this.colors)
+        this.results.showProfile(ray, this.profile, spans, this.tuning)
     }
 
-    syncColorControls()
+    applyTuning()
     {
-        for (const input of this.colorControls) input.value = this.colors[input.dataset.rayColor]
-    }
-
-    applyColors()
-    {
-        this.results.setColors(this.colors)
+        this.results.setColors(this.tuning)
         const ray = this.captureResult
         if (ray && ray.hitState >= 0)
         {
-            // Reuse the frozen capture and profile. A palette change only redraws the display.
+            // Reuse the frozen capture and profile when appearance changes.
             this.scene.clear()
             this.scene.draw(ray, this.experience.computes.volumeMap.dimensions)
             this.syncLayers()
             if (this.profile) this.showProfile()
-            this.experience.invalidate()
         }
     }
 
