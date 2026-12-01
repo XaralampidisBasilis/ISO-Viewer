@@ -16,7 +16,7 @@ If you are interested in volume rendering, give it a try!
 
 ## Rendering Methods
 
-The renderer combines two ideas from the volume rendering literature: using Chebyshev distance maps to skip empty regions and using higher-order interpolation to reconstruct a smoother scalar field.
+The renderer combines three ideas from computer graphics research: Chebyshev distance maps for skipping empty regions, higher-order interpolation for reconstructing the scalar field, and polynomial root finding for locating surface intersections.
 
 - **Reconstruction:** trilinear and tricubic interpolation.
 - **Empty-space skipping:** occupancy maps, isotropic and anisotropic distance maps, and their extended variants.
@@ -32,6 +32,10 @@ With trilinear interpolation, the minimum and maximum values at the corners of a
 ISOViewer uses Bernstein polynomial bounds to conservatively estimate the range of Csébfalvi's tricubic interpolant within each cell. These bounds are used to construct isovalue-dependent block occupancy and Chebyshev distance maps.
 
 Once a ray reaches a candidate cell, the **Cell roots** method searches for the first intersection by solving a polynomial of degree at most three for trilinear interpolation, or five for the tricubic interpolant used here. A Bernstein sign test can identify segments with no roots and avoid unnecessary root finding.
+
+### How do we find the roots?
+
+The polynomial solver follows [Cem Yuksel's method](https://www.cemyuksel.com/research/polynomials/), which uses the roots of a polynomial's derivative to identify monotonic intervals and combines Newton iterations with bisection to find real roots robustly. The GPU implementation is adapted from [Ray Tracing Spherical Harmonics Glyphs](https://momentsingraphics.de/VMV2023.html) by Christoph Peters and colleagues.
 
 [Implementation details and validation](ARCHITECTURE.md)
 
@@ -155,6 +159,14 @@ Lachlan J. Deakin and Mark A. Knackstedt, 2020.
 **Beyond Trilinear Interpolation: Higher Quality for Free.**  
 Balázs Csébfalvi, 2019.  
 [Paper](https://doi.org/10.1145/3306346.3323032)
+
+**A Fast & Robust Solution for Cubic & Higher-Order Polynomials.**  
+Cem Yuksel, ACM SIGGRAPH 2022 Talks.  
+[Paper](https://doi.org/10.1145/3532836.3536266) · [Full HPG paper](https://doi.org/10.1145/3543865) · [Project page](https://www.cemyuksel.com/research/polynomials/)
+
+**Ray Tracing Spherical Harmonics Glyphs.**  
+Christoph Peters, Tark Patel, Will Usher, and Chris R. Johnson, VMV 2023.  
+[Paper](https://doi.org/10.2312/vmv.20231223) · [Project page and GLSL code](https://momentsingraphics.de/VMV2023.html)
 
 ### Related Publication
 
