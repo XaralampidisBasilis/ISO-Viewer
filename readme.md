@@ -1,84 +1,82 @@
 # ISOViewer
 
-ISOViewer is a browser-based research viewer for **interactive GPU isosurface rendering**. Change the isovalue to explore scalar voxel data, then inspect the surface or follow a single ray through the volume.
+**A WebGL2 research playground for Chebyshev empty-space skipping in GPU isosurface rendering.**
 
-[Live demo](https://xaralampidisbasilis.github.io/ISO-Viewer/) · [Research paper](https://doi.org/10.1109/BIBE66822.2025.00019) · [Architecture](ARCHITECTURE.md)
+ISOViewer brings together two graphics papers to study how a ray can skip empty regions of a scalar volume and still find the first isosurface crossing under higher-order interpolation. The viewer is built for research, teaching, and academic curiosity. You can compare the algorithms, inspect individual rays, and measure the cost of rendering and preprocessing in the browser.
 
-![ISOViewer showing the detailed head-and-neck CTA at isovalue 0.350, with rendering controls and the patient orientation cube](static/images/isoviewer-cta.webp)
+[Live demo](https://xaralampidisbasilis.github.io/ISO-Viewer/) · [Architecture and validation](ARCHITECTURE.md) · [Benchmark data](static/data/deakin-2020/README.md)
 
-*All screenshots show the detailed `CTA-Head-and-Neck.nii.gz` volume at 512 × 512 × 295 voxels.*
+![ISOViewer rendering the detailed head-and-neck CTA at isovalue 0.350, with rendering controls and the patient orientation cube](static/images/isoviewer-cta.webp)
 
-## Get started
+*The gallery uses the detailed head-and-neck CTA at 512 × 512 × 295 voxels.*
 
-1. Open ISOViewer in a browser with hardware-accelerated WebGL2. It starts with a 10.8 MiB CTA preview. Choose **Detailed** under **File** for the full-resolution CTA.
-2. With the default **Trackball** controls, drag to rotate, scroll or pinch to zoom, and right-drag to pan. Choose **View → Fly** for first-person navigation. Use **Fit** to frame the volume and **Reset** to restore its opening angle.
-3. Move the **Isovalue** slider or enter a normalized value from 0 to 1. **Controls → Rendering** selects the interpolation, ray traversal, and empty-space skipping settings.
-4. Choose a benchmark under **File** or use **File → Open volume…** to load a local file. Local files are processed in the browser.
+## Research foundations
 
-Use **View → Fly** for keyboard navigation, or click a face on the orientation cube to align the camera when patient orientation is available. The **Capture PNG** button exports the viewport. **Rendering details** shows the voxel grid, block grid, and draw-buffer size.
+| Paper | Role in ISOViewer |
+| --- | --- |
+| [Efficient ray casting of volumetric images using distance maps for empty space skipping](https://doi.org/10.1007/s41095-019-0155-y) · Lachlan J. Deakin and Mark A. Knackstedt, 2020 | Supplies the occupancy and Chebyshev distance-map approach. ISOViewer applies it to first-hit isosurface rays and exposes occupancy-only, isotropic, anisotropic, and extended skipping variants for comparison. |
+| [Beyond Trilinear Interpolation: Higher Quality for Free](https://doi.org/10.1145/3306346.3323032) · Balázs Csébfalvi, 2019 | Supplies the higher-order reconstruction. ISOViewer uses trilinearly filtered second differences to evaluate Csébfalvi’s tricubic interpolant and extends the occupancy and skipping pipeline to account for it. |
 
-## Inspect the rendering
+### From trilinear to tricubic skipping
 
-### Surface normals and curvature
+Empty-space skipping depends on proving that a block cannot contain the current isovalue. For trilinear interpolation, the cell corners bound the reconstructed values. Csébfalvi’s correction can produce extrema between corners, so ISOViewer computes conservative Bernstein bounds for the tricubic field. The selected interpolant’s bounds determine occupancy at the current isovalue, and the distance map tells the ray how far it can advance through empty blocks.
 
-Under **Controls → Shading → View**, choose **Normals** to color the surface by orientation or **Curvature** to highlight how it bends. The two captures use the same camera and isovalue.
+In **Cell roots** mode, the ray traverses candidate cells and searches for the earliest root in each cell segment. The residual along the ray is cubic for trilinear reconstruction and can be quintic for the tricubic reconstruction. An optional Bernstein test rejects cell segments whose residual cannot cross zero. TensorFlow.js prepares the maps, and a Three.js WebGL2 shader traverses and shades the surface. [Implementation details](ARCHITECTURE.md)
+
+## Explore the methods
+
+### Follow a single ray
+
+Under **Controls → Ray inspection**, enable inspection, choose **Select ray**, and click the volume. Rotate the view to see the frozen ray from the side. The overlay marks skipped regions, tested cells, and the first hit. **Ray results** shows traversal counts and the intensity profile along that ray.
+
+![A selected ray across the detailed CTA, with entry, hit, and exit markers, an intensity profile, and traversal counts](static/images/cta-ray-inspector.webp)
+
+### See where rays do the most work
+
+Under **Controls → Debug**, enable debug and choose **Counters → Texture fetches**. The heatmap shows instrumented volume, occupancy, and distance-map reads per pixel. Use the same camera and isovalue to see how those reads change when you switch the empty-space map. The panel also exposes individual fetch counts, intersection tests, root solves, and Bernstein rejections.
+
+![Per-pixel texture-fetch heatmap on the detailed CTA, with the color scale set to 120](static/images/cta-texture-fetches.webp)
+
+### Inspect surface geometry
+
+Under **Controls → Shading → View**, choose **Normals** to see how surface orientation varies or **Curvature** to see where the surface bends. Both captures use the same camera and isovalue.
 
 | Surface normals | Principal curvatures |
 | :---: | :---: |
-| ![Surface normal directions encoded as color on the detailed CTA](static/images/cta-surface-normals.webp) | ![Principal curvatures highlighting the detailed CTA’s edges and fine structures](static/images/cta-surface-curvature.webp) |
+| ![Surface normal directions encoded as color on the detailed CTA](static/images/cta-surface-normals.webp) | ![Principal curvatures highlighting edges and fine structures on the detailed CTA](static/images/cta-surface-curvature.webp) |
 
-### Ray inspection
+## Run a comparison
 
-Open **Controls → Ray inspection**, enable inspection, then choose **Select ray** and click a point in the viewport. Rotate the view to see the frozen ray from the side. The overlay marks skipped regions, tested cells, and the first hit. **Ray results** shows traversal counts and the sampled intensity profile.
+1. Choose a volume under **File**. ISOViewer opens with the **Head & Neck CT** preview. Use **Preview / Detailed** to switch grids and **Rendering details** to see the grid in use.
+2. Set the **Isovalue**, then choose the interpolation, ray traversal, and empty-space map under **Controls → Rendering**. To check for missed crossings, compare with the same interpolant and traversal with **Empty space skipping** and **Bounding box** disabled.
+3. For timing, hold the dataset, rendered grid, camera, isovalue, and draw-buffer size fixed. **View → Camera sphere array** provides repeatable viewpoints. Turn off diagnostics, ray inspection, and wireframes before running **Controls → Benchmarks**. The panel reports GPU frame time separately from preprocessing time and peak TensorFlow.js texture memory.
 
-![A selected ray across the detailed CTA, with entry, hit, and exit markers, a shaded intensity profile, and traversal counts](static/images/cta-ray-inspector.webp)
+### Bundled volumes
 
-### Texture-fetch diagnostics
-
-Open **Controls → Debug**, enable debug, and choose **Counters → Texture fetches**. The heatmap totals instrumented volume, occupancy, and distance-map reads per pixel. The individual counters, intersection tests, root solves, and Bernstein rejections are available in the same panel. Edit the legend maximum to bring out differences across the image.
-
-![Debug view of per-pixel texture fetches on the detailed CTA, with the color scale set to 120](static/images/cta-texture-fetches.webp)
-
-## Volumes and benchmarks
-
-| Local format | Supported files |
-| --- | --- |
-| **NIfTI** | Single-file scalar volumes, `.nii` or `.nii.gz` |
-| **NRRD** | Attached scalar volumes with raw or gzip encoding, `.nrrd` |
-| **MetaImage** | Embedded binary scalar volumes with raw or zlib-compressed data, `.mha` |
-
-Choose a benchmark under **File**, then use the shared **Preview / Detailed** control. The selected detail level carries over when you switch benchmarks. The table shows the stored grids.
-
-| Benchmark | Preview grid | Detailed grid |
+| Dataset | Preview grid | Detailed grid |
 | --- | --- | --- |
 | Head & Neck CT | 256 × 256 × 148 | 512 × 512 × 295 |
 | King Snake CT | 256 × 256 × 198 | 512 × 512 × 397 |
 | Stag Beetle CT | 256 × 256 × 152 | 512 × 512 × 304 |
 
-ISOViewer may resample the detailed king snake and stag beetle to fit its voxel budget. **Rendering details** shows the grid actually rendered. [Dataset provenance](static/data/deakin-2020/README.md)
+King Snake and Stag Beetle are reduced-resolution copies of datasets evaluated by Deakin and Knackstedt. The table shows stored grids. ISOViewer can resample large volumes further to fit its voxel budget. [Dataset provenance](static/data/deakin-2020/README.md)
 
-Use **View → Camera benchmarks** for repeatable viewpoints. **Controls → Benchmarks** measures GPU frame time and reports preprocessing time and peak TensorFlow.js texture memory. For comparisons, keep the dataset, isovalue, camera, and draw-buffer size fixed. Turn off diagnostics, ray inspection, and wireframes before timing the surface.
-
-## How it works
-
-TensorFlow.js prepares interpolation features and conservative intensity bounds for blocks of cells. A WebGL2 fragment shader uses distance maps to skip empty regions and can reject cell segments using Bernstein bounds. The cell-roots mode solves for the nearest crossing and shades it directly from the voxel field. Three.js manages the scene and camera. [Architecture and validation guide](ARCHITECTURE.md)
+Use **File → Open volume…** to load a local scalar volume. Supported files include single-file NIfTI (`.nii`, `.nii.gz`), attached NRRD (`.nrrd`, raw or gzip), and embedded binary MetaImage (`.mha`, raw or zlib-compressed). Local files are processed in the browser.
 
 ## Run locally
+
+Use a browser with hardware-accelerated WebGL2.
 
 ```bash
 npm ci
 npm run dev
 ```
 
-Open the address printed by Vite. Run `npm run build` to generate the GitHub Pages site in `docs/`.
+Open the address printed by Vite. Run `npm run build` to generate the GitHub Pages build in `docs/`.
 
-## Publication
+## Related publication
 
-**High-Quality Analytic Isosurface Rendering for Web-Based Cardiac Imaging**
-
-Vasileios Lazaros Charalampidis, M. Louis Handoko, Eduard Ródenas-Alesinao, Folkert W. Asselbergs, Konstantinos Votis, Paschalis Bizopoulos, and Andreas Triantafyllidis. IEEE BIBE 2025, pp. 63–70.
-
-[Published paper](https://doi.org/10.1109/BIBE66822.2025.00019) · [Open-access manuscript](https://discovery.ucl.ac.uk/id/eprint/10227221/)
+Vasileios Lazaros Charalampidis, M. Louis Handoko, Eduard Ródenas-Alesinao, Folkert W. Asselbergs, Konstantinos Votis, Paschalis Bizopoulos, and Andreas Triantafyllidis. **High-Quality Analytic Isosurface Rendering for Web-Based Cardiac Imaging.** IEEE BIBE, 2025, pp. 63–70. [Published paper](https://doi.org/10.1109/BIBE66822.2025.00019) · [Open-access manuscript](https://discovery.ucl.ac.uk/id/eprint/10227221/)
 
 ## License
 
