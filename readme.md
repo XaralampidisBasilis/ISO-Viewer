@@ -16,26 +16,30 @@ If you are interested in volume rendering, give it a try!
 
 ## Rendering Methods
 
-The renderer combines three ideas from computer graphics research: Chebyshev distance maps for skipping empty regions, higher-order interpolation for reconstructing the scalar field, and polynomial root finding for locating surface intersections.
+The renderer brings together several ideas from computer graphics research:
 
-- **Reconstruction:** trilinear and tricubic interpolation.
-- **Empty-space skipping:** occupancy maps, isotropic and anisotropic distance maps, and their extended variants.
-- **Intersection:** cell-wise polynomial root finding with optional Bernstein rejection.
-- **Shading:** surface shading, normal directions, and principal curvatures.
+- **Reconstruction:** trilinear interpolation and the higher-order interpolant introduced by [Csébfalvi (2019)](https://doi.org/10.1145/3306346.3323032) in *Beyond Trilinear Interpolation: Higher Quality for Free*.
+- **Empty-space skipping:** occupancy maps and Chebyshev distance maps, following [Deakin and Knackstedt (2020)](https://doi.org/10.1007/s41095-019-0155-y). You can compare isotropic, anisotropic, and extended variants.
+- **Intersection:** cell-wise polynomial root finding based on [Yuksel (2022)](https://www.cemyuksel.com/research/polynomials/), with a GPU solver adapted from [Peters et al. (2023)](https://momentsingraphics.de/VMV2023.html) and optional Bernstein rejection.
+- **Shading:** surface normals and principal curvatures, following [Hadwiger et al. (2005)](https://doi.org/10.1111/j.1467-8659.2005.00855.x). See also [Sigg and Hadwiger (2005)](https://developer.nvidia.com/gpugems/gpugems2/part-iii-high-quality-rendering/chapter-20-fast-third-order-texture-filtering) for higher-order derivative reconstruction.
 
-All rendering is performed on the GPU using WebGL2 and Three.js. TensorFlow.js is used for GPU preprocessing.
+Rendering uses Three.js and WebGL2 shaders, while TensorFlow.js is used for GPU preprocessing.
 
 ### How do we skip empty space with higher-order interpolation?
 
-With trilinear interpolation, the minimum and maximum values at the corners of a cell bound the scalar field inside it. If the isovalue is outside this range, the entire cell can be skipped. This is not necessarily true for higher-order interpolation, where extrema can occur between the corners.
+With trilinear interpolation, the minimum and maximum values at the corners of a cell bound the scalar field inside it. If the isovalue is outside this range, the entire cell can be skipped. With higher-order interpolation, however, extrema can occur between the corners.
 
-ISOViewer uses Bernstein polynomial bounds to conservatively estimate the range of Csébfalvi's tricubic interpolant within each cell. These bounds are used to construct isovalue-dependent block occupancy and Chebyshev distance maps.
+To account for this, ISOViewer computes conservative Bernstein bounds for Csébfalvi's tricubic interpolant. These bounds are used to construct isovalue-dependent block occupancy and Chebyshev distance maps.
 
-Once a ray reaches a candidate cell, the **Cell roots** method searches for the first intersection by solving a polynomial of degree at most three for trilinear interpolation, or five for the tricubic interpolant used here. A Bernstein sign test can identify segments with no roots and avoid unnecessary root finding.
+### How do we find the surface?
 
-### How do we find the roots?
+Once a ray reaches a candidate cell, finding an intersection amounts to finding a real root of a polynomial along the ray. In **Cell roots** mode, this polynomial has degree at most three for trilinear interpolation and five for the tricubic interpolant used here.
 
-The polynomial solver follows [Cem Yuksel's method](https://www.cemyuksel.com/research/polynomials/), which uses the roots of a polynomial's derivative to identify monotonic intervals and combines Newton iterations with bisection to find real roots robustly. The GPU implementation is adapted from [Ray Tracing Spherical Harmonics Glyphs](https://momentsingraphics.de/VMV2023.html) by Christoph Peters and colleagues.
+An optional Bernstein sign test rejects segments that cannot contain a root before invoking the solver.
+
+The root-finding method is based on [A Fast & Robust Solution for Cubic & Higher-Order Polynomials](https://www.cemyuksel.com/research/polynomials/) by Cem Yuksel (2022). The idea is to use the roots of the derivative to divide the polynomial into monotonic intervals and then find the roots using a safeguarded Newton iteration.
+
+The GPU solver is adapted from the [GLSL implementation accompanying Ray Tracing Spherical Harmonics Glyphs](https://momentsingraphics.de/VMV2023.html) by Christoph Peters and colleagues (2023).
 
 [Implementation details and validation](ARCHITECTURE.md)
 
@@ -167,6 +171,16 @@ Cem Yuksel, ACM SIGGRAPH 2022 Talks.
 **Ray Tracing Spherical Harmonics Glyphs.**  
 Christoph Peters, Tark Patel, Will Usher, and Chris R. Johnson, VMV 2023.  
 [Paper](https://doi.org/10.2312/vmv.20231223) · [Project page and GLSL code](https://momentsingraphics.de/VMV2023.html)
+
+**Real-Time Ray-Casting and Advanced Shading of Discrete Isosurfaces.**  
+Markus Hadwiger, Christian Sigg, Henning Scharsach, Katja Bühler, and Markus Gross.  
+*Computer Graphics Forum*, 24(3), 303–312, 2005.  
+[Paper](https://doi.org/10.1111/j.1467-8659.2005.00855.x)
+
+**Fast Third-Order Texture Filtering.**  
+Christian Sigg and Markus Hadwiger.  
+*GPU Gems 2*, Chapter 20, 2005.  
+[Chapter](https://developer.nvidia.com/gpugems/gpugems2/part-iii-high-quality-rendering/chapter-20-fast-third-order-texture-filtering)
 
 ### Related Publication
 
