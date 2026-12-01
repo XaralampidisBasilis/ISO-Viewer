@@ -45,6 +45,7 @@ export default class Camera
             // Start the drag in the camera's current screen axes, including the preset's roll.
             this.instance.up.set(0, 1, 0).applyQuaternion(this.instance.quaternion)
             this.controls = new TrackballControls(this.instance, this.canvas)
+            this.controls.rotateSpeed = 1.6
             const extent = this.size?.length() ?? 0.5
             this.controls.minDistance = Math.min(0.04 * this.unitsPerMeter, extent * 0.16)
             const distance = this.instance.position.distanceTo(target)
