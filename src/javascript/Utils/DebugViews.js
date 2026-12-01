@@ -167,11 +167,11 @@ export function debugViewUnavailableReason(view, configs)
     const dda = configs.marchingMethod === 'digitalDifferentialAnalyzer'
     const trilinear = configs.interpolationMethod === 'trilinear'
     if (view === 901)
-        return dda || configs.traceSpacing === 'perCell' ? '' : 'Select Discrete differential analyzer or Equal steps per cell in Rendering.'
+        return dda || configs.traceSpacing === 'perCell' ? '' : 'Select Cell roots or Cell samples in Rendering.'
     if (view >= 200 && view < 300)
-        return dda ? '' : 'Select Discrete differential analyzer in Rendering.'
+        return dda ? '' : 'Select Cell roots in Rendering.'
     if ((view >= 300 && view < 400) || view === 902)
-        return dda ? 'Select uniform stepping in Render.' : ''
+        return dda ? 'Select Cell samples or Ray samples in Rendering.' : ''
     if ((view >= 400 && view < 450) || view === 903 || view === 904)
     {
         if (!configs.skippingEnabled) return 'Enable Empty space skipping in Rendering.'
@@ -180,14 +180,14 @@ export function debugViewUnavailableReason(view, configs)
     }
     if (view >= 800 && view < 900)
     {
-        if (!dda) return 'Select Discrete differential analyzer in Rendering.'
+        if (!dda) return 'Select Cell roots in Rendering.'
         if (trilinear !== (view < 850))
             return view < 850 ? 'Select trilinear interpolation in Render.' : 'Select Csébfalvi tricubic interpolation in Render.'
         if (debugViewSources[view]?.includes('bernstein') && !configs.bernsteinEnabled)
             return 'Enable Bernstein rejection in Render.'
     }
     if (view === 911 && (!dda || !configs.bernsteinEnabled))
-        return 'Enable Discrete differential analyzer and Bernstein rejection in Rendering.'
+        return 'Select Cell roots and enable Bernstein rejection in Rendering.'
     if (view >= 1003 && view <= 1009)
         return 'This custom shader variable has no assignment yet.'
     return ''

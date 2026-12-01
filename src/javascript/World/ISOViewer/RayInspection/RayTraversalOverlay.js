@@ -3,11 +3,11 @@ import RayInspectionGpu from './RayInspectionGpu'
 import RayInspectionResults from './RayInspectionResults'
 import RayInspectionScene from './RayInspectionScene'
 import { decodeRayCapture } from './RayInspectionCapture'
+import { defaultRayColors } from './RayInspectionColors'
 
 export { candidateColor, rayColor, skipColor } from './RayInspectionColors'
 
 const chooseRay = 'Select ray, then click the scan. Orbit to inspect the path from the side.'
-const controlsWithoutGeometry = ['profile', 'shading', 'summary']
 const captureDefines = [
     'MARCHING_METHOD', 'TRACE_SPACING', 'TRACE_STEPS_PER_CELL', 'INTERPOLATION_METHOD', 'INTERSECTION_TEST',
     'SKIPPING_STRATEGY', 'SKIPPING_METHOD', 'SKIPPING_ENABLED', 'BBOX_ENABLED', 'BERNSTEIN_ENABLED',
@@ -17,6 +17,7 @@ const captureDefines = [
 const fillOutlines = {
     candidateBlockFill: 'candidateBlocks',
     testedCellFill: 'testedCells',
+    rejectedCellFill: 'rejectedCells',
     skipRegionFill: 'skipRegions',
     skipStartBlockFill: 'skipStartBlocks',
 }
@@ -40,18 +41,22 @@ export default class RayTraversalOverlay
         this.results = new RayInspectionResults(this.elements)
         this.gpu = new RayInspectionGpu(viewer, experience)
         this.layerControls = Array.from(this.panel.querySelectorAll('[data-ray-layer]'))
+        this.colorControls = Array.from(this.panel.querySelectorAll('[data-ray-color]'))
+        this.colors = { ...defaultRayColors }
+        this.syncColorControls()
         this.preferences = { uniformCandidateBlocks: true, occupancySkipBlocks: true }
         const viewportLayers = []
-        for (const { dataset: { rayLayer } } of this.layerControls)
+        for (const input of this.layerControls)
         {
-            this.preferences[rayLayer] = rayLayer !== 'skipStartBlocks'
-            if (!controlsWithoutGeometry.includes(rayLayer)) viewportLayers.push(rayLayer)
+            const layer = input.dataset.rayLayer
+            this.preferences[layer] = layer !== 'skipStartBlocks'
+            viewportLayers.push(layer)
         }
 
         this.scene = new RayInspectionScene(viewer.mesh, [
             ...viewportLayers, 'clippingBounds', 'skipCrossings', 'skipBlockCrossings',
-            'coincidentSkipBlocks', 'coincidentSkipBlockFill', 'hitLabel', 'labels',
-        ])
+            'coincidentSkipBlocks', 'coincidentSkipBlockFill', 'bounds', 'hit', 'hitLabel', 'labels',
+        ], this.colors)
 
         this.bindControls()
     }
@@ -69,15 +74,29 @@ export default class RayTraversalOverlay
         }, options)
         this.elements['toggle-ray-results'].addEventListener('click', () =>
             this.results.setExpanded(this.elements['ray-results-body'].hidden), options)
+        this.elements['reset-ray-colors'].addEventListener('click', () =>
+        {
+            Object.assign(this.colors, defaultRayColors)
+            this.syncColorControls()
+            this.applyColors()
+        }, options)
         this.panel.addEventListener('change', ({ target }) =>
         {
+            const color = target.dataset.rayColor
+            if (color)
+            {
+                this.colors[color] = target.value
+                this.applyColors()
+                return
+            }
+
             const layer = target.dataset.rayLayer
             if (!layer) return
 
             const previousTestedCells = this.preferences.testedCells
             this.preferences[this.preferenceKey(layer)] = target.checked
             this.syncLayers()
-            if (this.profile && (layer === 'shading' || previousTestedCells !== this.preferences.testedCells))
+            if (this.profile && previousTestedCells !== this.preferences.testedCells)
                 this.showProfile()
             this.experience.invalidate()
         }, options)
@@ -209,11 +228,11 @@ export default class RayTraversalOverlay
 
     layerAvailable(layer)
     {
-        const { MARCHING_METHOD, TRACE_SPACING, SKIPPING_ENABLED, SKIPPING_METHOD } = this.viewer.material.defines
+        const { MARCHING_METHOD, TRACE_SPACING, SKIPPING_ENABLED, BERNSTEIN_ENABLED } = this.viewer.material.defines
         const outline = fillOutlines[layer] ?? layer
-        if (outline === 'skipRegions') return SKIPPING_ENABLED === 1 && SKIPPING_METHOD !== 0
-        if (['candidateBlocks', 'skipStartBlocks', 'blockCrossings'].includes(outline)) return SKIPPING_ENABLED === 1
+        if (['candidateBlocks', 'skipRegions', 'skipStartBlocks', 'blockCrossings'].includes(outline)) return SKIPPING_ENABLED === 1
         if (outline === 'testedCells' || layer === 'cellCrossings') return MARCHING_METHOD === 0 || TRACE_SPACING === 1
+        if (outline === 'rejectedCells') return MARCHING_METHOD === 0 && BERNSTEIN_ENABLED === 1
         if (layer === 'traceSamples') return MARCHING_METHOD === 1
         return true
     }
@@ -222,6 +241,7 @@ export default class RayTraversalOverlay
     {
         const { configs } = this.experience
         const { layers } = this.scene
+        const occupancy = this.viewer.material.defines.SKIPPING_METHOD === 0
         const candidateBlocks = this.preferences[this.preferenceKey('candidateBlocks')]
         const skipRegions = this.layerAvailable('skipRegions') && this.preferences.skipRegions
         const skipBlocks = this.layerAvailable('skipStartBlocks') && this.preferences[this.preferenceKey('skipStartBlocks')]
@@ -237,27 +257,24 @@ export default class RayTraversalOverlay
 
             input.checked = available && this.preferences[this.preferenceKey(layer)]
             input.disabled = !enabled
-            if (layers[layer]) layers[layer].visible = enabled && input.checked
+            layers[layer].visible = enabled && input.checked
         }
 
         const blockCrossings = this.layerAvailable('blockCrossings') && this.preferences.blockCrossings
         layers.blockCrossings.visible = blockCrossings && candidateBlocks
         layers.skipCrossings.visible = blockCrossings && skipRegions
-        layers.skipBlockCrossings.visible = blockCrossings && skipBlocks
+        layers.skipBlockCrossings.visible = blockCrossings && skipBlocks && (!occupancy || !skipRegions)
 
         // Prefer the region appearance where a skipped region and its block coincide.
         layers.coincidentSkipBlocks.visible = skipBlocks && !skipRegions
         layers.coincidentSkipBlockFill.visible =
             skipBlocks && this.preferences.skipStartBlockFill && !layers.skipRegionFill.visible
 
-        layers.labels.visible = this.preferences.bounds
-        layers.hitLabel.visible = this.preferences.hit
-        layers.clippingBounds.visible = this.preferences.bounds && (configs.boundingBoxEnabled || configs.boundingBoxVisible)
+        layers.clippingBounds.visible = configs.boundingBoxEnabled || configs.boundingBoxVisible
         this.results.syncVisibility({
             visible: configs.rayInspectionVisible && Boolean(this.captureResult),
-            summary: this.preferences.summary && Boolean(this.captureResult),
-            profile: this.preferences.profile && Boolean(this.profile),
-            profileError: this.preferences.profile && Boolean(this.profileError),
+            profile: Boolean(this.profile),
+            profileError: Boolean(this.profileError),
         })
     }
 
@@ -293,7 +310,6 @@ export default class RayTraversalOverlay
             cellAlignedTraces,
             usesCells: defines.MARCHING_METHOD === 0 || cellAlignedTraces,
             skippingEnabled: defines.SKIPPING_ENABLED === 1,
-            occupancySkipping: defines.SKIPPING_METHOD === 0,
             clippingEnabled: defines.BBOX_ENABLED === 1,
             skipMethod: this.elements.settings.querySelector('[data-config="skippingMethod"]').options[defines.SKIPPING_METHOD].text,
             interpolation: this.elements.settings.querySelector('[data-config="interpolationMethod"]').options[defines.INTERPOLATION_METHOD].text,
@@ -328,7 +344,26 @@ export default class RayTraversalOverlay
     {
         const ray = this.captureResult
         const spans = this.preferences.testedCells ? ray.spans : ray.coarseSpans
-        this.results.showProfile(ray, this.profile, this.preferences.shading ? spans : [])
+        this.results.showProfile(ray, this.profile, spans, this.colors)
+    }
+
+    syncColorControls()
+    {
+        for (const input of this.colorControls) input.value = this.colors[input.dataset.rayColor]
+    }
+
+    applyColors()
+    {
+        this.results.setColors(this.colors)
+        const ray = this.captureResult
+        if (ray && ray.hitState >= 0)
+        {
+            // Reuse the frozen capture and profile. A palette change only redraws the display.
+            this.scene.clear()
+            this.scene.draw(ray, this.experience.computes.volumeMap.dimensions)
+            if (this.profile) this.showProfile()
+            this.experience.invalidate()
+        }
     }
 
     clear()
@@ -337,13 +372,13 @@ export default class RayTraversalOverlay
         this.captureResult = null
         this.profile = null
         this.profileError = null
-        this.results.syncVisibility({ visible: false, summary: false, profile: false, profileError: false })
+        this.results.syncVisibility({ visible: false, profile: false, profileError: false })
     }
 
     destroy()
     {
         this.setSelecting(false)
-        this.results.syncVisibility({ visible: false, summary: false, profile: false, profileError: false })
+        this.results.syncVisibility({ visible: false, profile: false, profileError: false })
         this.scene.destroy()
         this.gpu.destroy()
     }

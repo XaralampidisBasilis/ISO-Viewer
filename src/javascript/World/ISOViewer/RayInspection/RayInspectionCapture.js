@@ -7,7 +7,8 @@ export const captureRows = 4
 export const rgbaChannels = 4
 
 // Keep these values aligned with capture_ray.glsl.
-const intervalKinds = { 1: 'skipRegions', 3: 'candidateBlocks', 4: 'testedCells' }
+const rejectedCellKind = 6
+const intervalKinds = { 1: 'skipRegions', 3: 'candidateBlocks', 4: 'testedCells', [rejectedCellKind]: 'testedCells' }
 const traceSampleKind = 5
 const boundsTolerance = 1e-4
 
@@ -62,18 +63,21 @@ export function decodeRayCapture({ data, width }, settings, spacing)
             maximum: vector(column, 1).toArray(),
             coords: vector(column, 2).toArray(),
             entry, exit: Math.min(exit, end),
+            bernsteinRejected: kind === rejectedCellKind,
         })
     }
 
     Object.assign(ray, traversalSpans(ray))
     ray.uniqueBlocks = distinctRegions(ray.candidateBlocks)
-    ray.uniqueCells = distinctRegions(ray.testedCells)
+    const uniqueCells = distinctRegions(ray.testedCells)
+    ray.uniqueTestedCells = uniqueCells.filter(cell => !cell.bernsteinRejected)
+    ray.uniqueRejectedCells = uniqueCells.filter(cell => cell.bernsteinRejected)
     if (ray.hitState === 1 && ray.skippingEnabled && ray.usesCells)
     {
         const hit = ray.hit.toArray()
         const containsHit = ({ minimum, maximum }) => hit.every((value, axis) =>
             value >= minimum[axis] - boundsTolerance && value <= maximum[axis] + boundsTolerance)
-        ray.hitOutsideCandidateBlocks = ray.uniqueCells.some(containsHit) && !ray.uniqueBlocks.some(containsHit)
+        ray.hitOutsideCandidateBlocks = uniqueCells.some(containsHit) && !ray.uniqueBlocks.some(containsHit)
     }
 
     ray.skippedCount = countVisibleSkips(ray)
@@ -82,7 +86,15 @@ export function decodeRayCapture({ data, width }, settings, spacing)
 
 function distinctRegions(regions)
 {
-    return [...new Map(regions.map(region => [region.coords.join(','), region])).values()]
+    const distinct = new Map()
+    for (const region of regions)
+    {
+        const key = region.coords.join(',')
+        // A cell revisited across blocks stays lagoon if any visit ran the root test.
+        if (region.bernsteinRejected && distinct.get(key)?.bernsteinRejected === false) continue
+        distinct.set(key, region)
+    }
+    return [...distinct.values()]
 }
 
 /** Count skips that contribute to the classified path, which can end inside a region. */

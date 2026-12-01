@@ -516,6 +516,12 @@ export default class GUI
             if (field.validity.valid) configs.set('isosurfaceValue', field.valueAsNumber)
             this.syncThreshold()
         })
+        this.listen(this.elements['ray-traversal'], 'change', event =>
+        {
+            const mode = event.target.value
+            configs.set('marchingMethod', mode === 'analyticCells' ? 'digitalDifferentialAnalyzer' : 'uniformStepping')
+            configs.set('traceSpacing', mode === 'sampledCells' ? 'perCell' : 'fixed')
+        })
         this.listen(this.elements.settings, 'change', event =>
         {
             const field = event.target
@@ -529,11 +535,10 @@ export default class GUI
         })
         this.listen(this.elements['reset-view'], 'click', () => camera.reset())
         this.listen(this.elements['fit-view'], 'click', () => camera.fitView())
-        this.listen(this.elements['toggle-surface'], 'change', event => configs.set('surfaceVisible', !event.target.checked))
         for (const [id, key] of overlayControls)
-            this.listen(this.elements[id], 'change', event =>
+            this.listen(this.elements[id], 'click', () =>
             {
-                const visible = event.target.checked
+                const visible = !configs.get(key)
                 configs.set(key, visible)
                 if (visible && key === 'occupancyWireframeVisible') this.setDiagnosticView(0)
             })
@@ -590,9 +595,9 @@ export default class GUI
         const disabled = this.elements['settings-fields'].disabled || !configs
         for (const [id, key] of overlayControls)
         {
-            const field = this.elements[id]
-            field.disabled = disabled
-            field.checked = configs?.get(key) ?? false
+            const button = this.elements[id]
+            button.disabled = disabled
+            button.setAttribute('aria-pressed', String(configs?.get(key) ?? false))
         }
         const hasPatientOrientation = Boolean(this.experience?.computes.volume?.patientOrientation)
         this.elements['orientation-status'].hidden = hasPatientOrientation
@@ -609,7 +614,6 @@ export default class GUI
         const shadingOption = Array.from(shadingView.options).find(option => option.value === String(activeView))
         shadingView.querySelector('[value="debug"]').hidden = Boolean(shadingOption)
         shadingView.value = shadingOption ? String(activeView) : 'debug'
-        this.elements['toggle-surface'].checked = configs?.surfaceVisible === false
         for (const group of this.polynomialGroups)
         {
             const view = configs?.diagnosticView
@@ -674,8 +678,10 @@ export default class GUI
         this.syncThreshold()
         for (const button of this.spaceButtons)
             button.setAttribute('aria-pressed', String(button.dataset.space === configs.coordinateSpace))
-        this.elements['bernstein-control'].querySelector('input').disabled = configs.marchingMethod !== 'digitalDifferentialAnalyzer'
-        this.elements['trace-spacing-control'].hidden = configs.marchingMethod !== 'uniformStepping'
+        const analyticCells = configs.marchingMethod === 'digitalDifferentialAnalyzer'
+        this.elements['ray-traversal'].value = analyticCells ? 'analyticCells'
+            : configs.traceSpacing === 'perCell' ? 'sampledCells' : 'fixedTraces'
+        this.elements['bernstein-control'].querySelector('input').disabled = !analyticCells
         this.updateDebugControls()
         if (this.variantMethod !== configs.skippingMethod) this.populateVariants()
 
