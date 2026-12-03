@@ -1,0 +1,243 @@
+<div id="iso-results-designs">
+<style>
+#iso-results-designs .stage { min-block-size: 563px; padding: 10px 8px; }
+#iso-results-designs .dock {
+    color-scheme: light dark;
+    --panel: light-dark(#e8e6de, #36393e);
+    --toolstrip: light-dark(#d8d7d1, #25282c);
+    --ink: light-dark(#292a27, #f1f0eb);
+    --muted: light-dark(#50534e, #c0c3c6);
+    --rule: light-dark(#92958d, #60656b);
+    --plot: #211d20;
+    --profile: #e8e6e1;
+    --hit: #ff5951;
+    --comparison: #a3baff;
+    --skip: #9a9da1;
+    --block: #ffaa5e;
+    --cell: #37d3b4;
+    --reject: #e04a6a;
+    box-sizing: border-box;
+    width: min(100%, 324px);
+    margin-inline: auto;
+    border: 1px solid var(--rule);
+    background: var(--panel);
+    color: var(--ink);
+    font: 12px/1.35 system-ui, sans-serif;
+}
+#iso-results-designs h2 { margin: 0; padding: 7px 10px; background: var(--toolstrip); border-block-end: 1px solid var(--rule); font: 700 15px/1.3 system-ui, sans-serif; }
+#iso-results-designs .body { display: grid; gap: 9px; padding: 9px 10px 11px; }
+#iso-results-designs .plot { display: grid; grid-template-columns: 24px minmax(0, 1fr); align-items: stretch; background: var(--plot); color: var(--profile); }
+#iso-results-designs .scale { display: flex; flex-direction: column; justify-content: space-between; padding: 3px 4px; font-size: 11px; }
+#iso-results-designs .plot svg { width: 100%; height: 111px; display: block; overflow: hidden; }
+#iso-results-designs .plot.zoom svg { height: 52px; }
+#iso-results-designs .plot.zoom .scale { padding-block: 0; }
+#iso-results-designs .axis-name { padding: 0 2px 2px; color: var(--muted); font-size: 11px; }
+#iso-results-designs .axis {
+    display: flex; justify-content: space-between; align-items: baseline; gap: 4px;
+    padding: 3px 0 0 24px; color: var(--muted); font-size: 11px;
+    font-variant-numeric: tabular-nums;
+}
+#iso-results-designs .axis-caption { text-align: center; color: var(--muted); font-size: 11px; }
+#iso-results-designs .tick-axis { position: relative; block-size: 16px; margin-inline-start: 24px; color: var(--muted); font: 11px/1.35 system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+#iso-results-designs .tick-axis span { position: absolute; inset-block-start: 3px; inset-inline-start: var(--at); transform: translateX(-50%); }
+#iso-results-designs .tick-axis span:first-child { transform: none; }
+#iso-results-designs .tick-axis span:last-child { transform: translateX(-100%); }
+#iso-results-designs .gridline { stroke: #575157; stroke-width: 1; vector-effect: non-scaling-stroke; }
+#iso-results-designs .profile-line, #iso-results-designs .compare-line { fill: none; stroke: var(--profile); stroke-width: 1.4; vector-effect: non-scaling-stroke; }
+#iso-results-designs .compare-line { stroke: var(--comparison); stroke-dasharray: 4 3; }
+#iso-results-designs .threshold { stroke: var(--hit); stroke-width: 2; vector-effect: non-scaling-stroke; }
+#iso-results-designs .marker { fill: var(--hit); stroke: var(--plot); stroke-width: 1.2; vector-effect: non-scaling-stroke; }
+#iso-results-designs .marker.comparison { fill: var(--comparison); }
+#iso-results-designs .shade { fill: var(--c); fill-opacity: .22; }
+#iso-results-designs .skip { --c: var(--skip); }
+#iso-results-designs .candidate { --c: var(--block); }
+#iso-results-designs .tested { --c: var(--cell); }
+#iso-results-designs .rejected { --c: var(--reject); }
+#iso-results-designs .linekey { display: inline-block; flex: 0 0 13px; inline-size: 13px; block-size: 0; border-block-start: 2px solid currentColor; }
+#iso-results-designs .linekey.alt { color: light-dark(#5c6eae, #a3baff); border-block-start-style: dashed; }
+#iso-results-designs .track { display: flex; block-size: 8px; background: var(--toolstrip); }
+#iso-results-designs .traversal-track { margin-inline-start: 24px; }
+#iso-results-designs .track span, #iso-results-designs .key { background: var(--c); }
+#iso-results-designs .key { display: inline-block; inline-size: 7px; block-size: 7px; margin-inline-end: 3px; }
+#iso-results-designs .legend { display: flex; flex-wrap: wrap; gap: 2px 8px; margin-block-start: 4px; color: var(--muted); font-size: 11px; }
+#iso-results-designs .legend span { white-space: nowrap; }
+#iso-results-designs .track-label, #iso-results-designs .readout { display: flex; justify-content: space-between; gap: 5px 10px; flex-wrap: wrap; }
+#iso-results-designs .track-label { margin-block-end: 4px; font-weight: 650; }
+#iso-results-designs .readout { padding-block: 3px; border-block: 1px solid var(--rule); }
+#iso-results-designs table { width: 100%; border-collapse: collapse; }
+#iso-results-designs th, #iso-results-designs td { padding: 2px 0; text-align: start; font-weight: 400; }
+#iso-results-designs td, #iso-results-designs thead th:not(:first-child) { text-align: end; padding-inline-start: 6px; white-space: nowrap; }
+#iso-results-designs .count { font: 12px/1.35 ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+#iso-results-designs .total :is(th, td) { font-weight: 700; }
+#iso-results-designs tbody tr.total:not(:first-child) > * { padding-block-start: 6px; }
+#iso-results-designs .detail th { padding-inline-start: 10px; }
+#iso-results-designs .pair td { text-align: start; padding-inline-start: 10px; white-space: normal; color: var(--muted); font-size: 11px; }
+#iso-results-designs .pair-values { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 2px 5px; }
+#iso-results-designs .pair-values span { white-space: nowrap; }
+#iso-results-designs details { margin: 0; }
+#iso-results-designs summary { cursor: pointer; font-weight: 650; }
+#iso-results-designs .fold summary .count { float: inline-end; font-weight: 700; }
+#iso-results-designs .fold > * + * { margin-block-start: 5px; }
+#iso-results-designs .fold table { margin-block-start: 2px; }
+#iso-results-designs .zoom-body { margin-block-start: 5px; }
+#iso-results-designs .picker { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+#iso-results-designs .picker select { background: var(--panel); color: var(--ink); border: 1px solid var(--rule); border-radius: 0; padding: 3px 4px; font: inherit; }
+#iso-results-designs .compare-key { display: inline-flex; gap: 5px; align-items: center; }
+#iso-results-designs .volume { --c: light-dark(#477f74, #68ae9d); }
+#iso-results-designs .map { --c: light-dark(#767e9a, #a4acc8); }
+@media (pointer: coarse) {
+    #iso-results-designs summary, #iso-results-designs .picker select { min-block-size: 44px; }
+    #iso-results-designs .stage { min-block-size: 640px; }
+}
+</style>
+
+<div class="viz-carousel viz-dotted-background" aria-label="Ray results design options">
+    <section class="stage" data-variant="Axis ticks" aria-label="Axis ticks"></section>
+    <section class="stage" data-variant="Hit readout" aria-label="Hit readout" hidden></section>
+    <section class="stage" data-variant="Traversal track" aria-label="Traversal track" hidden></section>
+    <section class="stage" data-variant="Hit close-up" aria-label="Hit close-up" hidden></section>
+    <section class="stage" data-variant="Skip coverage" aria-label="Skip coverage" hidden></section>
+    <section class="stage" data-variant="Fetch split" aria-label="Fetch split" hidden></section>
+    <section class="stage" data-variant="Compact pairs" aria-label="Compact pairs" hidden></section>
+    <section class="stage" data-variant="Expandable totals" aria-label="Expandable totals" hidden></section>
+    <section class="stage" data-variant="Compare counts" aria-label="Compare counts" hidden></section>
+    <section class="stage" data-variant="Compare profiles" aria-label="Compare profiles" hidden></section>
+</div>
+<script>
+(() => {
+    const root = document.getElementById('iso-results-designs');
+    const length = 187.4;
+    const hit = 84.56;
+    const threshold = 0.35;
+    const series = [
+        [0,.03],[5,.04],[18,.025],[25,.034],[33,.07],[40,.05],[48,.045],[57,.065],[64,.077],
+        [71,.14],[74,.19],[76,.26],[78,.21],[80,.27],[82,.3],[84.56,.35],[86,.43],[90,.64],
+        [94,.48],[101,.56],[105,.34],[110,.49],[116,.54],[119,.31],[128,.44],[139,.36],
+        [148,.29],[151,.35],[155,.29],[164,.25],[171,.23],[177,.10],[182,.05],[187.4,.04]
+    ];
+    const profiles = {
+        2: { hit: 110, samples: [[0,.04],[25,.06],[38,.05],[52,.1],[63,.13],[76,.19],[87,.22],[96,.18],[103,.27],[110,.35],[116,.54],[122,.46],[130,.51],[143,.38],[149,.43],[161,.31],[180,.09],[187.4,.04]] },
+        3: { hit: 67, samples: [[0,.018],[20,.045],[35,.035],[43,.08],[51,.12],[58,.21],[63,.30],[67,.35],[72,.49],[77,.42],[84,.5],[96,.46],[104,.51],[113,.44],[123,.32],[134,.31],[152,.27],[168,.12],[187.4,.03]] }
+    };
+    const ranges = [[0,31,'skip'],[31,37,'candidate'],[37,62,'skip'],[62,74,'candidate'],[74,82,'rejected'],[82,hit,'tested']];
+    const groups = [
+        { rows: [['Visited blocks',4,7,3],['Empty blocks',2,3,1],['Occupied blocks',2,4,2]] },
+        { rows: [['Visited cells',3,8,2],['Tested cells',1,2,1],['Rejected cells',2,6,1]] },
+        { rows: [['Ray samples','','','']] },
+        { rows: [['Texture fetches',25,54,18],['Volume fetches',21,47,15],['Block fetches',4,7,3]] }
+    ];
+    const scaleWidth = 272;
+    const scaleHeight = 111;
+
+    function valueAt(points, distance) {
+        const index = points.findIndex(([x]) => x >= distance);
+        if (index <= 0) return points[index === 0 ? 0 : points.length - 1][1];
+        const [left, low] = points[index - 1];
+        const [right, high] = points[index];
+        return low + (high - low) * (distance - left) / (right - left);
+    }
+
+    function graph({ ticks = false, zoom = false, compare = 0 } = {}) {
+        const lo = zoom ? 74 : 0;
+        const hi = zoom ? 95 : length;
+        const max = zoom ? .7 : 1;
+        const height = zoom ? 52 : scaleHeight;
+        const x = value => 2 + (value - lo) / (hi - lo) * (scaleWidth - 4);
+        const y = value => height - 4 - value / max * (height - 8);
+        const line = (x1, y1, x2, y2, cls) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="${cls}"/>`;
+        const path = (samples, cls) => {
+            const points = [[lo, valueAt(samples, lo)], ...samples.filter(([distance]) => distance > lo && distance < hi), [hi, valueAt(samples, hi)]];
+            return `<polyline class="${cls}" points="${points.map(([distance, intensity]) => `${x(distance).toFixed(2)},${y(intensity).toFixed(2)}`).join(' ')}"/>`;
+        };
+        const marker = (distance, cls = '') => `<circle class="marker ${cls}" cx="${x(distance)}" cy="${y(threshold)}" r="3.7"/>`;
+        const shading = ranges.map(([a,b,kind]) => {
+            const left = Math.max(a, lo), right = Math.min(b, hi);
+            return right <= left ? '' : `<rect class="shade ${kind}" x="${x(left)}" y="0" width="${x(right) - x(left)}" height="${height}"/>`;
+        }).join('');
+        const grid = ticks ? [0,.25,.5,.75,1].map(value => line(2,y(value),270,y(value),'gridline')).join('') +
+            [45,90,135].map(value => line(x(value),3,x(value),height-4,'gridline')).join('') : '';
+        const scale = zoom ? ['.7','0'] : ['1','.5','0'];
+        const axis = ticks
+            ? `<div class="tick-axis">${[0,45,90,135,length].map(value =>
+                `<span style="--at: ${x(value)/scaleWidth*100}%">${value}</span>`).join('')}</div><div class="axis-caption">Distance (mm)</div>`
+            : `<div class="axis"><span>${lo.toFixed(2)}</span><span>Distance (mm)</span><span>${hi.toFixed(2)}</span></div>`;
+        const compareText = compare ? ` Ray ${compare} first hits at ${profiles[compare].hit} millimeters.` : '';
+        return `<div class="graph">
+            ${ticks ? '<div class="axis-name">Normalized intensity</div>' : ''}
+            <div class="plot ${zoom ? 'zoom' : ''}">
+                <div class="scale" aria-hidden="true">${scale.map(label => `<span>${label}</span>`).join('')}</div>
+                <svg viewBox="0 0 ${scaleWidth} ${height}" preserveAspectRatio="none" role="img" aria-label="Normalized intensity versus distance. Ray 1 first hits at 84.56 millimeters at an isovalue of 0.350.${compareText}">
+                    ${shading}${grid}${line(2,y(threshold),270,y(threshold),'threshold')}
+                    ${path(series,'profile-line')}${compare ? path(profiles[compare].samples,'compare-line') : ''}
+                    ${marker(hit)}${compare ? marker(profiles[compare].hit,'comparison') : ''}
+                </svg>
+            </div>${axis}
+        </div>`;
+    }
+
+    function row([name, value, other2, other3], total, compare = 0) {
+        return `<tr class="${total ? 'total' : 'detail'}"><th scope="row">${name}</th>
+            <td class="count">${value}</td>${compare ? `<td class="count">${compare === 2 ? other2 : other3}</td>` : ''}</tr>`;
+    }
+
+    function summary({ paired = false, folded = false, compare = 0 } = {}) {
+        if (folded) return `<div class="fold">${groups.map(({rows}, index) => {
+            const [[name, total], ...details] = rows;
+            if (!details.length) return `<table aria-label="${name}"><tbody>${row(rows[0],true)}</tbody></table>`;
+            return `<details ${index === 0 ? 'open' : ''}><summary>${name}<span class="count">${total}</span></summary>
+                <table aria-label="${name} breakdown"><tbody>${details.map(item => row(item,false)).join('')}</tbody></table></details>`;
+        }).join('')}</div>`;
+        const header = compare ? `<thead><tr><th scope="col">Metric</th><th scope="col">Ray 1</th><th scope="col">Ray ${compare}</th></tr></thead>` : '';
+        return `<table aria-label="Ray traversal summary">${header}<tbody>${groups.map(({rows}) => {
+            if (!paired) return rows.map((item, index) => row(item,index === 0,compare)).join('');
+            const [total, ...details] = rows;
+            return row(total,true) + (details.length ? `<tr class="pair"><td colspan="2"><div class="pair-values">${details.map(([label,value]) =>
+                `<span>${label} <b class="count">${value}</b></span>`).join('')}</div></td></tr>` : '');
+        }).join('')}</tbody></table>`;
+    }
+
+    function trackSegments(parts) {
+        return parts.map(([amount, kind]) => `<span class="${kind}" style="flex: ${amount}"></span>`).join('');
+    }
+
+    const traversal = `<div><div class="track-label"><span>Traversal</span><span>First hit 84.56 mm</span></div>
+        <div class="track traversal-track" role="img" aria-label="Skipped, candidate, rejected, and tested sections up to the first hit, followed by untraversed distance">
+            ${trackSegments([...ranges.map(([a,b,kind]) => [b-a,kind]),[length-hit,'']])}</div>
+        <div class="legend"><span><i class="key skip"></i>Skipped</span><span><i class="key candidate"></i>Candidate</span>
+            <span><i class="key rejected"></i>Rejected</span><span><i class="key tested"></i>Tested</span></div></div>`;
+    const readout = '<div class="readout"><span>First hit <b class="count">84.56 mm</b></span><span>Isovalue <b class="count">0.350</b></span></div>';
+    const skipped = ranges.filter(([, , kind]) => kind === 'skip').reduce((total, [a,b]) => total + b-a, 0);
+    const coverage = `<div><div class="track-label"><span>Skipped before hit</span><b class="count">${Math.round(skipped / hit * 100)}%</b></div>
+        <div class="track" role="img" aria-label="56.00 of 84.56 millimeters skipped">${trackSegments([[skipped,'skip'],[hit-skipped,'tested']])}</div>
+        <div class="legend"><span><i class="key skip"></i>Skipped 56.00 mm</span><span><i class="key tested"></i>Checked 28.56 mm</span></div></div>`;
+    const fetches = `<div><div class="track-label"><span>Fetch breakdown</span><b class="count">25 total</b></div>
+        <div class="track" role="img" aria-label="21 volume fetches and 4 block fetches">${trackSegments([[21,'volume'],[4,'map']])}</div>
+        <div class="legend"><span><i class="key volume"></i>Volume 21</span><span><i class="key map"></i>Block 4</span></div></div>`;
+    const picker = '<label class="picker">Compare with <select><option value="2">Ray 2</option><option value="3">Ray 3</option></select></label>';
+    const profileLegend = compare => `<div class="legend"><span class="compare-key"><i class="linekey"></i>Ray 1</span><span class="compare-key"><i class="linekey alt"></i>Ray ${compare}</span></div>`;
+    const variants = {
+        'Axis ticks': () => graph({ticks:true}) + summary(),
+        'Hit readout': () => graph() + readout + summary(),
+        'Traversal track': () => graph() + traversal + summary(),
+        'Hit close-up': () => graph() + `<details open><summary>Near first hit</summary><div class="zoom-body">${graph({zoom:true})}</div></details>` + summary(),
+        'Skip coverage': () => graph() + coverage + summary(),
+        'Fetch split': () => graph() + fetches + summary(),
+        'Compact pairs': () => graph() + summary({paired:true}),
+        'Expandable totals': () => graph() + summary({folded:true}),
+        'Compare counts': () => graph() + picker + `<div data-compare-area aria-live="polite">${summary({compare:2})}</div>`,
+        'Compare profiles': () => `<div data-compare-area aria-live="polite">${graph({compare:2}) + profileLegend(2)}</div>` + picker + summary()
+    };
+
+    for (const stage of root.querySelectorAll('[data-variant]')) {
+        const name = stage.dataset.variant;
+        stage.innerHTML = `<section class="dock" aria-label="Ray results for Ray 1"><h2>Ray results · Ray 1</h2><div class="body">${variants[name]()}</div></section>`;
+        const select = stage.querySelector('select');
+        if (select) select.addEventListener('change', () => {
+            const compare = Number(select.value);
+            stage.querySelector('[data-compare-area]').innerHTML = name === 'Compare counts'
+                ? summary({compare}) : graph({compare}) + profileLegend(compare);
+        });
+    }
+})();
+</script>
+</div>

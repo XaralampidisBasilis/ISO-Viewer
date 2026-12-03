@@ -88,6 +88,7 @@
 .benchmark-results td { font-family: var(--mono); }
 #ray-inspection { display: grid; gap: 14px; }
 .ray-actions { display: flex; gap: 8px; }
+#ray-slots { display: grid; gap: 8px; }
 .ray-traversal-options { display: grid; gap: 10px; }
 .ray-option-detail {
     position: relative;

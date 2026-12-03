@@ -300,36 +300,39 @@ progress { width: min(175px, 100%); height: 6px; accent-color: var(--accent); }
 }
 .ray-results-header h2 { margin: 0; font-size: 15px; }
 .ray-results-body { display: grid; align-content: start; gap: 14px; padding: 11px; }
-#profile-panel { display: grid; gap: 7px; }
+#profile-panel { display: grid; gap: 3px; }
 #ray-profile { display: block; width: 100%; min-width: 0; height: auto; background: #211d20; }
-.profile-axis-label {
-    display: grid;
-    grid-template-columns: 1fr auto 1fr;
-    gap: 4px;
+.profile-axis {
     color: var(--muted);
     font-size: 11px;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
 }
-.profile-axis-label :last-child { text-align: end; }
+.profile-axis-ticks { position: relative; block-size: 1.4em; }
+.profile-axis-ticks span { position: absolute; transform: translateX(-50%); }
+.profile-axis-ticks span:first-child { transform: none; }
+.profile-axis-ticks span:last-child { transform: translateX(-100%); }
+.profile-axis-label { text-align: center; }
+.ray-path-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px 9px;
+    margin: 3px 0 0;
+    padding: 0;
+    list-style: none;
+    color: var(--muted);
+    font-size: 11px;
+}
+.ray-path-legend li { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+.ray-path-legend li::before { content: ""; flex: none; inline-size: 8px; block-size: 8px; background: var(--ray-legend-color); }
+.ray-path-legend .dot::before { border-radius: 50%; }
 .ray-summary { width: 100%; border-collapse: collapse; font-size: 12px; }
-.ray-summary caption { padding-bottom: 6px; text-align: start; font-size: 13px; font-weight: 700; }
 .ray-summary :is(th, td) { padding: 5px 7px; }
 .ray-summary th { color: var(--text); font-weight: 400; text-align: start; }
 .ray-summary td { text-align: end; font: 12px var(--mono); }
 .ray-summary-total :is(th, td) { font-weight: 700; }
-.ray-summary tbody + tbody .ray-summary-total > * { padding-block-start: 11px; }
-.ray-summary tr:not(.ray-summary-total) th { position: relative; padding-inline-start: 26px; }
-.ray-summary tr:not(.ray-summary-total) th::before,
-.ray-summary tr:not(.ray-summary-total) th::after {
-    content: "";
-    position: absolute;
-    inset-inline-start: 11px;
-}
-.ray-summary tr:not(.ray-summary-total) th::before { inset-block: 0; border-inline-start: 1px solid var(--border); }
-.ray-summary tr:not(.ray-summary-total):last-child th::before { inset-block-end: 50%; }
-.ray-summary tr:not(.ray-summary-total) th::after { inset-block-start: 50%; inline-size: 9px; border-block-start: 1px solid var(--border); }
-.ray-summary th i { display: inline-block; width: 8px; height: 8px; margin-inline-end: 5px; border: 1px solid var(--ray-swatch); }
+.ray-summary-total:not(:first-child) :is(th, td) { padding-block-start: 9px; }
+.ray-summary tr:not(.ray-summary-total) th { padding-inline-start: 17px; }
 .ray-results-note { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.5; }
 @media (min-width: 1100px) {
     .workspace:has(.ray-results:not([hidden])) {

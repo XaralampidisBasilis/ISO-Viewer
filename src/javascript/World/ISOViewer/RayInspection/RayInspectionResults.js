@@ -1,5 +1,13 @@
 import { drawRayProfile } from './RayIntensityProfile'
-import { defaultRayColors } from './RayInspectionColors'
+
+const pathLegend = [
+    ['Empty Space', 'skipColor', 'square', 'A region the shader skipped. A distance-map jump can cover several blocks.'],
+    ['Empty blocks', 'skipStartColor', 'square', 'The blocks where distance-map skips begin, shown with Show block.'],
+    ['Occupied blocks', 'candidateColor', 'square', 'Blocks where the shader proceeded to check for a hit.'],
+    ['Tested cells', 'testedColor', 'square', 'Cells visited during cell traversal. With Show rejections on, this color identifies the cells that reached the intersection check.'],
+    ['Rejected cells', 'rejectedColor', 'square', 'Cells ruled out by the Bernstein test and highlighted by Show rejections.'],
+    ['Ray samples', 'traceColor', 'dot', 'Positions where the GPU evaluated intensity during ray sampling.'],
+]
 
 /** Updates the results dock from a decoded ray and its cached intensity profile. */
 export default class RayInspectionResults
@@ -8,8 +16,6 @@ export default class RayInspectionResults
     {
         this.elements = elements
         this.panel = elements['ray-results']
-        this.swatches = this.panel.querySelectorAll('[data-ray-swatch]')
-        this.setColors(defaultRayColors)
     }
 
     setExpanded(expanded)
@@ -50,7 +56,7 @@ export default class RayInspectionResults
             'ray-visited-cells': ray.usesCells ? cellVisits : null,
             'ray-cells': dda ? cellVisits - bernsteinRejections : null,
             'ray-rejected-cells': dda && ray.bernsteinEnabled ? bernsteinRejections : null,
-            'ray-traces': ray.uniformStepping ? ray.traceSamples.length : null,
+            'ray-traces': ray.uniformStepping ? ray.traceSamples.length : '-',
             'ray-fetches': volumeFetches + skipFetches,
             'ray-volume-fetches': volumeFetches,
             'ray-skip-fetches': ray.skippingEnabled ? skipFetches : null,
@@ -58,19 +64,18 @@ export default class RayInspectionResults
         for (const [id, value] of Object.entries(values)) this.elements[id].textContent = value?.toLocaleString() ?? ''
     }
 
-    setColors(colors)
-    {
-        for (const swatch of this.swatches)
-        {
-            swatch.style.setProperty('--ray-swatch', colors[swatch.dataset.raySwatch])
-        }
-    }
-
     showProfile(ray, profile, spans, tuning)
     {
         const canvas = this.elements['ray-profile']
-        drawRayProfile(canvas, profile, ray, spans, tuning)
-        this.elements['ray-profile-end'].textContent = profile.length.toFixed(2)
+        const axis = drawRayProfile(canvas, profile, ray, spans, tuning)
+        this.showPathLegend(tuning)
+        this.elements['ray-profile-ticks'].replaceChildren(...axis.map(({ label, position }) =>
+        {
+            const tick = document.createElement('span')
+            tick.textContent = label
+            tick.style.insetInlineStart = `${position}%`
+            return tick
+        }))
 
         const kinds = new Set(spans.map(({ kind }) => kind))
         const shading = [
@@ -83,6 +88,21 @@ export default class RayInspectionResults
             : ' No surface hit.'
         canvas.setAttribute('aria-label',
             `Normalized intensity from volume entry to exit. Isovalue ${ray.isovalue.toFixed(3)}.${shading}${hit}`)
+    }
+
+    showPathLegend(tuning)
+    {
+        const legend = this.elements['ray-path-legend']
+        legend.replaceChildren(...pathLegend.map(([label, key, shape, explanation]) =>
+        {
+            const entry = document.createElement('li')
+            entry.textContent = label
+            entry.title = explanation
+            entry.setAttribute('aria-description', explanation)
+            entry.className = shape
+            entry.style.setProperty('--ray-legend-color', tuning[key])
+            return entry
+        }))
     }
 
     showProfileError(message)

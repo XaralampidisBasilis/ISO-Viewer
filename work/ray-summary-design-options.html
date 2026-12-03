@@ -1,0 +1,177 @@
+<div id="iso-summary-designs">
+<style>
+#iso-summary-designs .stage { min-block-size: 445px; padding: 10px 8px; }
+#iso-summary-designs .dock {
+    color-scheme: light dark;
+    --panel: light-dark(#e8e6de, #36393e);
+    --strip: light-dark(#d8d7d1, #25282c);
+    --ink: light-dark(#292a27, #f1f0eb);
+    --muted: light-dark(#50534e, #c0c3c6);
+    --rule: light-dark(#92958d, #60656b);
+    box-sizing: border-box;
+    width: min(100%, 324px);
+    margin-inline: auto;
+    border: 1px solid var(--rule);
+    background: var(--panel);
+    color: var(--ink);
+    font: 12px/1.35 system-ui, sans-serif;
+}
+#iso-summary-designs h2 { margin: 0; padding: 7px 10px; background: var(--strip); border-block-end: 1px solid var(--rule); font: 700 15px/1.3 system-ui, sans-serif; }
+#iso-summary-designs h3 { margin: 0 0 4px; font-size: 12px; }
+#iso-summary-designs .body { display: grid; gap: 10px; padding: 9px 10px 11px; }
+#iso-summary-designs table { width: 100%; border-collapse: collapse; }
+#iso-summary-designs th, #iso-summary-designs td { padding: 3px 0; text-align: start; font-weight: 400; }
+#iso-summary-designs td, #iso-summary-designs thead th:not(:first-child) { text-align: end; padding-inline-start: 5px; white-space: nowrap; }
+#iso-summary-designs .count { font: 12px/1.35 ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+#iso-summary-designs .total :is(th, td), #iso-summary-designs thead th { font-weight: 700; }
+#iso-summary-designs tbody tr.total:not(:first-child) > * { padding-block-start: 7px; }
+#iso-summary-designs .detail th { padding-inline-start: 10px; }
+#iso-summary-designs .pair td { text-align: start; padding-inline-start: 10px; white-space: normal; color: var(--muted); font-size: 11px; }
+#iso-summary-designs .pair-values { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 2px 6px; }
+#iso-summary-designs .pair-values span, #iso-summary-designs .legend span { white-space: nowrap; }
+#iso-summary-designs details { margin: 0; }
+#iso-summary-designs summary { cursor: pointer; font-weight: 650; }
+#iso-summary-designs .fold summary .count { float: inline-end; font-weight: 700; }
+#iso-summary-designs .fold > * + * { margin-block-start: 7px; }
+#iso-summary-designs .fold table { margin-block-start: 3px; }
+#iso-summary-designs .extra { border-block-start: 1px solid var(--rule); padding-block-start: 6px; }
+#iso-summary-designs .extra table { margin-block-start: 4px; }
+#iso-summary-designs .track { display: flex; block-size: 8px; background: var(--strip); }
+#iso-summary-designs .track.narrow { block-size: 6px; }
+#iso-summary-designs .track span, #iso-summary-designs .key { background: var(--c); }
+#iso-summary-designs .track span.untraversed, #iso-summary-designs .key.untraversed {
+    background: repeating-linear-gradient(90deg, var(--rule) 0 4px, transparent 4px 7px);
+}
+#iso-summary-designs .key { display: inline-block; inline-size: 8px; block-size: 8px; margin-inline-end: 4px; }
+#iso-summary-designs .legend { display: flex; flex-wrap: wrap; gap: 2px 9px; margin-block-start: 5px; color: var(--muted); font-size: 11px; }
+#iso-summary-designs .track-scale, #iso-summary-designs .track-label { display: flex; justify-content: space-between; gap: 5px 10px; flex-wrap: wrap; }
+#iso-summary-designs .track-scale { margin-block-start: 3px; color: var(--muted); font-size: 11px; }
+#iso-summary-designs .track-label { margin-block-end: 4px; font-weight: 650; }
+#iso-summary-designs .skip { --c: #9a9da1; }
+#iso-summary-designs .empty { --c: #a3baff; }
+#iso-summary-designs .occupied { --c: #ffaa5e; }
+#iso-summary-designs .tested { --c: #37d3b4; }
+#iso-summary-designs .rejected { --c: #e04a6a; }
+#iso-summary-designs .coverage-rest { --c: light-dark(#626863, #b3bbb3); }
+#iso-summary-designs .volume { --c: light-dark(#477f74, #68ae9d); }
+#iso-summary-designs .map { --c: light-dark(#767e9a, #a4acc8); }
+#iso-summary-designs .picker { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+#iso-summary-designs .picker select { background: var(--panel); color: var(--ink); border: 1px solid var(--rule); border-radius: 0; padding: 3px 4px; font: inherit; }
+@media (pointer: coarse) {
+    #iso-summary-designs summary, #iso-summary-designs .picker select { min-block-size: 44px; }
+    #iso-summary-designs .stage { min-block-size: 500px; }
+}
+</style>
+
+<div class="viz-carousel viz-dotted-background" aria-label="Ray results summary options">
+    <section class="stage" data-variant="Traversal track" aria-label="Traversal track"></section>
+    <section class="stage" data-variant="Plain table" aria-label="Plain table" hidden></section>
+    <section class="stage" data-variant="Collapsible totals" aria-label="Collapsible totals" hidden></section>
+    <section class="stage" data-variant="Compact pairs" aria-label="Compact pairs" hidden></section>
+    <section class="stage" data-variant="Distance legend" aria-label="Distance legend" hidden></section>
+    <section class="stage" data-variant="Ray bounds and hit" aria-label="Ray bounds and hit" hidden></section>
+    <section class="stage" data-variant="Skip coverage" aria-label="Skip coverage" hidden></section>
+    <section class="stage" data-variant="Fetch breakdown" aria-label="Fetch breakdown" hidden></section>
+    <section class="stage" data-variant="Bernstein outcomes" aria-label="Bernstein outcomes" hidden></section>
+    <section class="stage" data-variant="Compare saved rays" aria-label="Compare saved rays" hidden></section>
+</div>
+<script>
+(() => {
+    const root = document.getElementById('iso-summary-designs');
+    const entry = 12;
+    const hit = 84.56;
+    const volume = 187.4;
+    const spans = [[0,entry,'untraversed'],[entry,16,'empty'],[16,34,'skip'],[34,40,'occupied'],
+        [40,43,'empty'],[43,61,'skip'],[61,74,'occupied'],[74,82,'rejected'],[82,hit,'tested'],[hit,volume,'untraversed']];
+    const legend = [['skip','Empty Space'],['empty','Empty blocks'],['occupied','Occupied blocks'],
+        ['tested','Tested cells'],['rejected','Rejected cells'],['untraversed','Untraversed path']];
+    const groups = [
+        [['Visited blocks',4,7,3],['Empty blocks',2,3,1],['Occupied blocks',2,4,2]],
+        [['Visited cells',3,8,2],['Tested cells',1,2,1],['Rejected cells',2,6,1]],
+        [['Ray samples','','','']],
+        [['Texture fetches',25,54,18],['Volume fetches',21,47,15],['Block fetches',4,7,3]]
+    ];
+
+    function row([name, value, ray2, ray3], total = false, compare = 0) {
+        return `<tr class="${total ? 'total' : 'detail'}"><th scope="row">${name}</th>
+            <td class="count">${value}</td>${compare ? `<td class="count">${compare === 2 ? ray2 : ray3}</td>` : ''}</tr>`;
+    }
+
+    function table(rows, label, header = '') {
+        return `<table aria-label="${label}">${header}<tbody>${rows}</tbody></table>`;
+    }
+
+    function summary({ paired = false, folded = false, compare = 0, omit = -1 } = {}) {
+        if (folded) return `<div class="fold">${groups.map(([total, ...details], index) => {
+            const [label, value] = total;
+            if (!details.length) return table(row(total, true), label);
+            return `<details ${index === 0 ? 'open' : ''}><summary>${label}<span class="count">${value}</span></summary>
+                ${table(details.map(item => row(item)).join(''), label + ' breakdown')}</details>`;
+        }).join('')}</div>`;
+        const header = compare ? `<thead><tr><th scope="col">Metric</th><th scope="col">Ray 1</th><th scope="col">Ray ${compare}</th></tr></thead>` : '';
+        const rows = groups.filter((_, index) => index !== omit).map(([total, ...details]) => {
+            if (!paired) return row(total, true, compare) + details.map(item => row(item, false, compare)).join('');
+            return row(total,true) + (details.length ? `<tr class="pair"><td colspan="2"><div class="pair-values">${details.map(([label,value]) =>
+                `<span>${label} <b class="count">${value}</b></span>`).join('')}</div></td></tr>` : '');
+        }).join('');
+        return table(rows, 'Ray traversal summary', header);
+    }
+
+    const key = kind => `<i class="key ${kind}" aria-hidden="true"></i>`;
+    function track(parts, label, narrow = false) {
+        return `<div class="track ${narrow ? 'narrow' : ''}" role="img" aria-label="${label}">${parts.map(([amount, kind]) =>
+            `<span class="${kind}" style="flex: ${amount}"></span>`).join('')}</div>`;
+    }
+    const distanceOf = kind => spans.filter(span => span[2] === kind).reduce((total,[start,end]) => total + end - start, 0);
+    const traversal = `<section aria-label="Traversal track">
+        <div class="track-label"><span>Traversal</span><span class="count">Hit ${hit.toFixed(2)} mm</span></div>
+        ${track(spans.map(([start,end,kind]) => [end-start,kind]), 'Ray path by displayed traversal color')}
+        <div class="track-scale"><span>0.00 mm</span><span>${volume.toFixed(2)} mm</span></div>
+        <div class="legend">${legend.map(([kind,name]) => `<span>${key(kind)}${name}</span>`).join('')}</div></section>`;
+    const distanceRows = legend.map(([kind,name]) =>
+        `<tr><th scope="row">${key(kind)}${name}</th><td class="count">${distanceOf(kind).toFixed(2)} mm</td></tr>`).join('');
+    const geometry = [
+        ['Volume entry','0.00 mm'],['Traversal start','12.00 mm'],['First hit','84.56 mm'],
+        ['Volume exit','187.40 mm'],['Traversed distance','72.56 mm'],['Isovalue','0.350'],
+    ];
+    const skipped = distanceOf('skip') + distanceOf('empty');
+    const traversed = hit - entry;
+    const coverage = `<section aria-label="Skip coverage">
+        <div class="track-label"><span>Skipped before hit</span><span class="count">${Math.round(skipped / traversed * 100)}%</span></div>
+        ${track([[skipped,'skip'],[traversed-skipped,'coverage-rest']], '43.00 of 72.56 traversed millimeters skipped')}
+        <div class="legend"><span>${key('skip')}Skipped 43.00 mm</span><span>${key('coverage-rest')}Other traversal 29.56 mm</span></div></section>`;
+    const fetches = `<section aria-label="Texture fetch breakdown"><div class="track-label"><span>Texture fetches</span><span class="count">25</span></div>
+        ${track([[21,'volume'],[4,'map']], '21 volume fetches and 4 block fetches')}
+        ${table([row(['Volume fetches',21]),row(['Block fetches',4])].join(''), 'Texture fetch totals')}
+        <details><summary>Block fetch details</summary>${table([
+            row(['Occupancy map',1]),row(['Distance map',3])
+        ].join(''), 'Block fetches by map')}</details></section>`;
+    const bernstein = `<section aria-label="Bernstein outcomes"><div class="track-label"><span>Visited cells</span><span class="count">3</span></div>
+        ${track([[1,'tested'],[2,'rejected']], '1 tested cell visit and 2 Bernstein-rejected cell visits')}
+        <div class="legend"><span>${key('tested')}Tested cells 1</span><span>${key('rejected')}Rejected cells 2</span></div></section>`;
+    const comparePicker = '<label class="picker">Compare counts with <select><option value="2">Ray 2</option><option value="3">Ray 3</option></select></label>';
+
+    const variants = {
+        'Traversal track': () => traversal + summary(),
+        'Plain table': () => summary(),
+        'Collapsible totals': () => summary({folded:true}),
+        'Compact pairs': () => summary({paired:true}),
+        'Distance legend': () => `<details open><summary>Distance by region</summary>${table(distanceRows, 'Distance by displayed path color')}</details>` + summary(),
+        'Ray bounds and hit': () => summary() + `<details class="extra" open><summary>Ray distances and hit</summary>${table(geometry.map(item => row(item)).join(''), 'Ray distances and isovalue')}</details>`,
+        'Skip coverage': () => coverage + summary(),
+        'Fetch breakdown': () => summary({omit:3}) + `<div class="extra">${fetches}</div>`,
+        'Bernstein outcomes': () => summary({omit:1}) + `<div class="extra">${bernstein}</div>`,
+        'Compare saved rays': () => comparePicker + `<div data-compare aria-live="polite">${summary({compare:2})}</div>`
+    };
+
+    for (const stage of root.querySelectorAll('[data-variant]')) {
+        stage.innerHTML = `<section class="dock" aria-label="Ray results for Ray 1"><h2>Ray results · Ray 1</h2><div class="body">
+            ${variants[stage.dataset.variant]()}</div></section>`;
+        const select = stage.querySelector('select');
+        if (select) select.addEventListener('change', () => {
+            stage.querySelector('[data-compare]').innerHTML = summary({compare:Number(select.value)});
+        });
+    }
+})();
+</script>
+</div>

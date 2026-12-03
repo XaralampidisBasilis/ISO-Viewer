@@ -277,7 +277,14 @@
                         <div id="ray-inspection" hidden>
                             <div class="ray-actions">
                                 <button type="button" id="select-ray" aria-pressed="false">Select ray</button>
-                                <button type="button" id="clear-ray" disabled>Clear</button>
+                                <button type="button" id="clear-ray" aria-label="Clear selected ray" disabled>Clear</button>
+                            </div>
+                            <div id="ray-slots" hidden>
+                                <label class="select-setting">
+                                    Active ray
+                                    <select id="active-ray"></select>
+                                </label>
+                                <label class="check-setting"><input type="checkbox" data-ray-option="showOtherRays"> Show other rays</label>
                             </div>
                             <p id="ray-inspection-status" role="status">Select ray, then click the scan. Rotate to inspect the path.</p>
                             <div class="ray-traversal-options" role="group" aria-label="Traversal display">
@@ -320,34 +327,27 @@
             <div class="ray-results-body" id="ray-results-body">
                 <div id="profile-panel" hidden>
                     <canvas id="ray-profile" width="480" height="260" role="img"></canvas>
-                    <div class="profile-axis-label">
-                        <span>0.00</span>
-                        <span>Distance (mm)</span>
-                        <span id="ray-profile-end"></span>
+                    <div class="profile-axis">
+                        <div id="ray-profile-ticks" class="profile-axis-ticks"></div>
+                        <div class="profile-axis-label">Distance (mm)</div>
                     </div>
+                    <ul id="ray-path-legend" class="ray-path-legend" aria-label="Ray inspection colors"></ul>
                 </div>
                 <p class="ray-results-note" id="ray-hit-cell-note" hidden>The hit lies in a tested cell beyond the recorded candidate blocks.</p>
                 <p class="ray-results-note" id="ray-profile-unavailable" role="status" hidden></p>
                 <div id="ray-summary-panel">
-                    <table class="ray-summary">
-                        <caption>Summary</caption>
+                    <table class="ray-summary" aria-label="Ray traversal summary">
                         <tbody>
                             <tr class="ray-summary-total"><th scope="row">Visited blocks</th><td id="ray-visited-blocks"></td></tr>
-                            <tr><th scope="row" title="Empty block visits. A distance-map jump counts once at its starting block."><i data-ray-swatch="skipStartColor" aria-hidden="true"></i>Empty blocks</th><td id="ray-empty-blocks"></td></tr>
-                            <tr><th scope="row"><i data-ray-swatch="candidateColor" aria-hidden="true"></i>Occupied blocks</th><td id="ray-occupied-blocks"></td></tr>
-                        </tbody>
-                        <tbody>
+                            <tr><th scope="row" title="Empty block visits. A distance-map jump counts once at its starting block.">Empty blocks</th><td id="ray-empty-blocks"></td></tr>
+                            <tr><th scope="row">Occupied blocks</th><td id="ray-occupied-blocks"></td></tr>
                             <tr class="ray-summary-total"><th scope="row">Visited cells</th><td id="ray-visited-cells"></td></tr>
-                            <tr><th scope="row" title="DDA cell visits that reached the intersection test."><i data-ray-swatch="testedColor" aria-hidden="true"></i>Tested cells</th><td id="ray-cells"></td></tr>
-                            <tr><th scope="row" title="DDA cell visits rejected by the Bernstein test."><i data-ray-swatch="rejectedColor" aria-hidden="true"></i>Rejected cells</th><td id="ray-rejected-cells"></td></tr>
-                        </tbody>
-                        <tbody>
+                            <tr><th scope="row" title="DDA cell visits that reached the intersection test.">Tested cells</th><td id="ray-cells"></td></tr>
+                            <tr><th scope="row" title="DDA cell visits rejected by the Bernstein test.">Rejected cells</th><td id="ray-rejected-cells"></td></tr>
                             <tr class="ray-summary-total"><th scope="row" title="Includes the initial samples used to seed a run.">Ray samples</th><td id="ray-traces"></td></tr>
-                        </tbody>
-                        <tbody>
                             <tr class="ray-summary-total"><th scope="row" title="Instrumented volume, occupancy, and distance sampling calls during traversal.">Texture fetches</th><td id="ray-fetches"></td></tr>
                             <tr><th scope="row">Volume fetches</th><td id="ray-volume-fetches"></td></tr>
-                            <tr><th scope="row" title="Occupancy-map and distance-map fetches combined.">Skip fetches</th><td id="ray-skip-fetches"></td></tr>
+                            <tr><th scope="row" title="Occupancy-map and distance-map fetches combined.">Block fetches</th><td id="ray-skip-fetches"></td></tr>
                         </tbody>
                     </table>
                 </div>
