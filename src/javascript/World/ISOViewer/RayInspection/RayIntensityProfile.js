@@ -1,5 +1,10 @@
 import { spanColorKeys } from './RayInspectionColors'
 
+export function rayProfilePlot({ width, height })
+{
+    return { left: 38, right: width - 16, top: 17, bottom: height - 16 }
+}
+
 function distanceTicks(length)
 {
     const ticks = [{ distance: 0, label: '0.00' }]
@@ -20,7 +25,7 @@ function distanceTicks(length)
     return ticks
 }
 
-/** Match the MIP inspector's profile, marking ISO's first crossing rather than a maximum. */
+/** Draw the intensity along the full volume interval and mark the first hit. */
 export function drawRayProfile(canvas, profile, ray, spans, tuning)
 {
     const context = canvas.getContext('2d')
@@ -29,7 +34,7 @@ export function drawRayProfile(canvas, profile, ray, spans, tuning)
     const { values, length, hitValue } = profile
     const { hitDistance, isovalue, mmPerStep } = ray
     const { width, height } = canvas
-    const left = 42, right = width - 12, top = 18, bottom = height - 20
+    const { left, right, top, bottom } = rayProfilePlot(canvas)
     const minimum = Math.min(0, ...values, hitValue)
     const maximum = Math.max(1, ...values, hitValue)
     const x = distance => length > 0 ? left + distance / length * (right - left) : left
@@ -38,11 +43,6 @@ export function drawRayProfile(canvas, profile, ray, spans, tuning)
     const ticks = distanceTicks(length).map(tick => ({ ...tick, x: x(tick.distance) }))
 
     context.clearRect(0, 0, width, height)
-    context.font = '19px system-ui'
-    context.textBaseline = 'middle'
-    context.fillStyle = '#dfd7dd'
-    for (const label of [0, 0.5, 1]) context.fillText(label, 3, y(label))
-
     context.save()
     context.beginPath()
     context.rect(left, top, right - left, bottom - top)
@@ -72,11 +72,8 @@ export function drawRayProfile(canvas, profile, ray, spans, tuning)
         context.moveTo(tick.x, top)
         context.lineTo(tick.x, bottom)
     }
-    for (const value of [0.25, 0.5, 0.75])
-    {
-        context.moveTo(left, y(value))
-        context.lineTo(right, y(value))
-    }
+    context.moveTo(left, y(0.5))
+    context.lineTo(right, y(0.5))
     context.stroke()
 
     context.strokeStyle = tuning.hitColor
@@ -86,32 +83,13 @@ export function drawRayProfile(canvas, profile, ray, spans, tuning)
     context.lineTo(right, y(isovalue))
     context.stroke()
 
-    context.strokeStyle = '#d9dfd7'
-    context.lineWidth = 3
-    context.beginPath()
-    values.forEach((value, index) =>
-    {
-        const px = left + index / (values.length - 1) * (right - left)
-        context.lineTo(px, y(value))
-    })
-    context.stroke()
+    drawIntensityCurve(context, values, length, x, y, distanceAt(ray.start), distanceAt(ray.end),
+        ray.hitState === 1 ? hitValue : null)
     context.restore()
 
-    context.strokeStyle = '#79717a'
-    context.lineWidth = 1
+    context.strokeStyle = '#6d646c'
+    context.lineWidth = 1.5
     context.strokeRect(left, top, right - left, bottom - top)
-    context.beginPath()
-    for (const tick of ticks)
-    {
-        context.moveTo(tick.x, bottom)
-        context.lineTo(tick.x, bottom + 7)
-    }
-    for (const value of [0, 0.5, 1])
-    {
-        context.moveTo(left - 7, y(value))
-        context.lineTo(left, y(value))
-    }
-    context.stroke()
 
     const axis = ticks.map(({ label, x: position }) => ({ label, position: 100 * position / width }))
     if (ray.hitState !== 1) return axis
@@ -126,4 +104,45 @@ export function drawRayProfile(canvas, profile, ray, spans, tuning)
     context.fill()
     context.stroke()
     return axis
+}
+
+function drawIntensityCurve(context, values, length, x, y, entry, exit, hitValue)
+{
+    const last = values.length - 1
+    if (last < 1 || length <= 0) return
+
+    const indexAt = distance => Math.max(0, Math.min(last, distance / length * last))
+    const xAt = index => x(index / last * length)
+    const valueAt = index =>
+    {
+        const lower = Math.floor(index)
+        const upper = Math.ceil(index)
+        return values[lower] + (index - lower) * (values[upper] - values[lower])
+    }
+
+    const stroke = (start, end, startValue, endValue) =>
+    {
+        if (end <= start) return
+        context.beginPath()
+        context.moveTo(xAt(start), y(startValue))
+        for (let index = Math.floor(start) + 1; index < end; index++)
+            context.lineTo(xAt(index), y(values[index]))
+        context.lineTo(xAt(end), y(endValue))
+        context.stroke()
+    }
+
+    // Split at the exact march bounds, which can fall between profile samples.
+    const start = indexAt(entry)
+    const end = indexAt(exit)
+    const endValue = hitValue ?? valueAt(end)
+    const startValue = start === end ? endValue : valueAt(start)
+    context.strokeStyle = '#d9dfd7'
+    context.lineWidth = 3
+    context.lineJoin = 'round'
+    stroke(start, end, startValue, endValue)
+
+    context.globalAlpha = 0.22
+    context.setLineDash([6, 4])
+    stroke(0, start, values[0], startValue)
+    stroke(end, last, endValue, values[last])
 }

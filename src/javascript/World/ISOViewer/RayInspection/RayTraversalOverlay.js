@@ -74,6 +74,14 @@ export default class RayTraversalOverlay
         this.raySelect.addEventListener('change', () => this.activateRay(Number(this.raySelect.value)), options)
         this.elements['toggle-ray-results'].addEventListener('click', () =>
             this.results.setExpanded(this.elements['ray-results-body'].hidden), options)
+        this.elements['ray-steps'].addEventListener('toggle', () =>
+        {
+            this.syncStep()
+            this.experience.invalidate()
+        }, options)
+        this.elements['ray-step-previous'].addEventListener('click', () => this.setStep(this.activeRay?.stepIndex - 1), options)
+        this.elements['ray-step-next'].addEventListener('click', () => this.setStep(this.activeRay?.stepIndex + 1), options)
+        this.elements['ray-step-scrubber'].addEventListener('input', ({ target }) => this.setStep(target.valueAsNumber - 1), options)
         this.panel.addEventListener('change', ({ target }) =>
         {
             const option = target.dataset.rayOption
@@ -195,6 +203,8 @@ export default class RayTraversalOverlay
         this.displayDirty = false
         this.setSelecting(false)
         for (const scene of this.scenes) scene.clear()
+        this.elements['ray-steps'].open = false
+        this.syncStep()
         this.results.syncVisibility({ visible: false, profile: false, profileError: false })
         this.experience.invalidate()
     }
@@ -374,6 +384,7 @@ export default class RayTraversalOverlay
         slot.capture = null
         slot.profile = null
         slot.profileError = null
+        slot.stepIndex = 0
         const { defines, uniforms } = this.viewer.material
         const { spacing } = this.experience.computes.volumeMap
         const settings = {
@@ -411,10 +422,11 @@ export default class RayTraversalOverlay
         if (active?.capture)
         {
             this.elements['ray-results-title'].textContent = multiple ? 'Ray results · Ray ' + (this.activeIndex + 1) : 'Ray results'
-            active.status = this.results.showRay(active.capture)
+            active.status = this.results.showRay(active.capture, this.tuning)
             if (active.profile) this.showProfile(active)
             if (active.profileError) this.results.showProfileError(active.profileError)
         }
+        this.syncStep()
         this.syncRayControls()
         this.syncLayers()
     }
@@ -423,6 +435,27 @@ export default class RayTraversalOverlay
     {
         const spans = this.preferences.cellTraversal ? capture.spans : capture.coarseSpans
         this.results.showProfile(capture, profile, spans, this.tuning)
+    }
+
+    setStep(index)
+    {
+        const active = this.activeRay
+        const count = active?.capture?.steps.length
+        if (!count || !Number.isInteger(index)) return
+        const next = THREE.MathUtils.clamp(index, 0, count - 1)
+        if (next === active.stepIndex) return
+
+        active.stepIndex = next
+        this.syncStep()
+        this.experience.invalidate()
+    }
+
+    syncStep()
+    {
+        const active = this.activeRay
+        const ray = active?.capture
+        const step = this.results.showTraversalStep(ray, active?.stepIndex ?? 0)
+        this.scenes[this.activeIndex]?.showStep(ray, step)
     }
 
     destroy()

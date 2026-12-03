@@ -1,4 +1,4 @@
-import { drawRayProfile } from './RayIntensityProfile'
+import { drawRayProfile, rayProfilePlot } from './RayIntensityProfile'
 
 const pathLegend = [
     ['Empty Space', 'skipColor', 'square', 'A region the shader skipped. A distance-map jump can cover several blocks.'],
@@ -30,10 +30,11 @@ export default class RayInspectionResults
         toggle.textContent = expanded ? '▸' : '◂'
     }
 
-    showRay(ray)
+    showRay(ray, tuning)
     {
         this.elements['ray-hit-cell-note'].hidden = !ray.hitOutsideCandidateBlocks
         this.showSummary(ray)
+        this.showPathLegend(tuning)
 
         if (ray.hitState < 0)
         {
@@ -68,7 +69,6 @@ export default class RayInspectionResults
     {
         const canvas = this.elements['ray-profile']
         const axis = drawRayProfile(canvas, profile, ray, spans, tuning)
-        this.showPathLegend(tuning)
         this.elements['ray-profile-ticks'].replaceChildren(...axis.map(({ label, position }) =>
         {
             const tick = document.createElement('span')
@@ -87,7 +87,7 @@ export default class RayInspectionResults
             ? ` A marker shows the first hit at ${ray.hitDistance.toFixed(2)} mm with value ${profile.hitValue.toFixed(6)}.`
             : ' No surface hit.'
         canvas.setAttribute('aria-label',
-            `Normalized intensity from volume entry to exit. Isovalue ${ray.isovalue.toFixed(3)}.${shading}${hit}`)
+            `Normalized intensity from volume entry to exit. Isovalue ${ray.isovalue.toFixed(3)}. Dashed portions lie outside the marched interval.${shading}${hit}`)
     }
 
     showPathLegend(tuning)
@@ -103,6 +103,54 @@ export default class RayInspectionResults
             entry.style.setProperty('--ray-legend-color', tuning[key])
             return entry
         }))
+    }
+
+    showTraversalStep(ray, index)
+    {
+        const panel = this.elements['ray-steps']
+        const count = ray?.hitState >= 0 ? ray.steps.length : 0
+        panel.hidden = count === 0
+        const step = panel.open && count ? ray.steps[index] : null
+        this.showProfileStep(ray, step)
+        if (!step) return null
+
+        const number = index + 1
+        const input = this.elements['ray-step-scrubber']
+        input.max = String(count)
+        input.value = String(number)
+        input.disabled = count === 1
+        input.setAttribute('aria-valuetext', `Step ${number} of ${count}`)
+        this.elements['ray-step-previous'].disabled = number === 1
+        this.elements['ray-step-next'].disabled = number === count
+        this.elements['ray-step-count'].textContent = `${number} / ${count}`
+
+        return step
+    }
+
+    showProfileStep(ray, step)
+    {
+        const highlight = this.elements['ray-profile-step']
+        highlight.hidden = !step
+        if (!step) return
+
+        const canvas = this.elements['ray-profile']
+        const { width, height } = canvas
+        const { left, right, top, bottom } = rayProfilePlot(canvas)
+        const length = ray.volumeExit - ray.volumeEntry
+        const x = distance =>
+        {
+            const fraction = length > 0 ? (distance - ray.volumeEntry) / length : 0
+            return left + Math.max(0, Math.min(1, fraction)) * (right - left)
+        }
+        const entry = step.distance ?? step.entry
+        const start = x(entry), end = x(step.exit ?? entry)
+        highlight.classList.toggle('is-point', start === end)
+        Object.assign(highlight.style, {
+            left: `${100 * start / width}%`,
+            width: `${100 * (end - start) / width}%`,
+            top: `${100 * top / height}%`,
+            height: `${100 * (bottom - top) / height}%`,
+        })
     }
 
     showProfileError(message)

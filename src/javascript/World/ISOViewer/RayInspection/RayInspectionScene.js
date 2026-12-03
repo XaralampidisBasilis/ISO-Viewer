@@ -10,7 +10,7 @@ const layerNames = [
     'skipRegions', 'skipRegionFill', 'skipStartBlocks', 'skipStartBlockFill',
     'candidateBlocks', 'candidateBlockFill', 'testedCells', 'testedCellFill', 'rejectedCells', 'rejectedCellFill',
     'blockCrossings', 'skipCrossings', 'skipBlockCrossings', 'cellCrossings', 'clippingBounds', 'traceSamples',
-    'path', 'extension', 'bounds', 'hit', 'hitLabel', 'labels', 'rayLabel',
+    'path', 'extension', 'bounds', 'hit', 'hitLabel', 'labels', 'rayLabel', 'step',
 ]
 
 function useScreenSpaceDashes(material, { dashSize, gapSize })
@@ -58,10 +58,15 @@ export default class RayInspectionScene
         return point.clone().divide(this.dimensions).subScalar(0.5)
     }
 
+    localAt(ray, distance)
+    {
+        return this.local(ray.origin.clone().addScaledVector(ray.direction, distance))
+    }
+
     draw(ray, dimensions, { comparison = false, number = null } = {})
     {
         this.dimensions = dimensions
-        const pointAt = distance => this.local(ray.origin.clone().addScaledVector(ray.direction, distance))
+        const pointAt = distance => this.localAt(ray, distance)
 
         const emptyBlocks = this.skipStartBlocks(ray)
         const pathOrder = comparison ? 10.75 : 11
@@ -262,6 +267,27 @@ export default class RayInspectionScene
         this.addPoints('hit', [this.local(ray.hit)], hitColor, size, order, { centerSize: size * 10 / 13, rimColor: hitRingColor })
     }
 
+    showStep(ray, step)
+    {
+        this.clearLayer(this.layers.step)
+        if (!step) return
+
+        const positions = []
+        if (step.minimum) appendBox(positions, step.minimum, step.maximum, this.dimensions.toArray())
+        const start = step.distance ?? step.entry
+        if (step.exit > start)
+        {
+            positions.push(...this.localAt(ray, start).toArray(), ...this.localAt(ray, step.exit).toArray())
+        }
+        else
+        {
+            const point = step.position ? this.local(step.position) : this.localAt(ray, start)
+            this.addPoints('step', [point], rayColor, 16, 20, { centerSize: 10 })
+        }
+        this.addLines('step', positions, '#211d20', 4.5, 18)
+        this.addLines('step', positions, rayColor, 2.5, 19)
+    }
+
     addBoxFill(layer, regions, color, opacity)
     {
         if (!regions.length) return
@@ -384,17 +410,19 @@ export default class RayInspectionScene
     clear()
     {
         this.pathHighlights = null
-        for (const layer of Object.values(this.layers))
+        for (const layer of Object.values(this.layers)) this.clearLayer(layer)
+    }
+
+    clearLayer(layer)
+    {
+        for (const child of layer.children)
         {
-            for (const child of [...layer.children])
-            {
-                child.geometry.dispose()
-                if (child.material.map !== this.endpointTexture) child.material.map?.dispose()
-                child.material.dispose()
-                child.dispose?.()
-            }
-            layer.clear()
+            child.geometry.dispose()
+            if (child.material.map !== this.endpointTexture) child.material.map?.dispose()
+            child.material.dispose()
+            child.dispose?.()
         }
+        layer.clear()
     }
 
     destroy()

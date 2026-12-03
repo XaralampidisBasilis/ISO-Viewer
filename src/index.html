@@ -325,17 +325,29 @@
                 <button type="button" id="toggle-ray-results" aria-expanded="true" aria-controls="ray-results-body" aria-label="Collapse ray results" title="Collapse ray results">▸</button>
             </header>
             <div class="ray-results-body" id="ray-results-body">
+                <details id="ray-steps" class="ray-steps" hidden>
+                    <summary>Traverse ray</summary>
+                    <div class="ray-step-controls">
+                        <button type="button" id="ray-step-previous">Previous</button>
+                        <span id="ray-step-count"></span>
+                        <button type="button" id="ray-step-next">Next</button>
+                    </div>
+                    <input type="range" id="ray-step-scrubber" aria-label="Traversal step" min="1" max="1" value="1">
+                </details>
                 <div id="profile-panel" hidden>
-                    <canvas id="ray-profile" width="480" height="260" role="img"></canvas>
+                    <div class="ray-profile-plot">
+                        <canvas id="ray-profile" width="480" height="244" role="img"></canvas>
+                        <div id="ray-profile-step" aria-hidden="true" hidden></div>
+                    </div>
                     <div class="profile-axis">
                         <div id="ray-profile-ticks" class="profile-axis-ticks"></div>
                         <div class="profile-axis-label">Distance (mm)</div>
                     </div>
-                    <ul id="ray-path-legend" class="ray-path-legend" aria-label="Ray inspection colors"></ul>
                 </div>
                 <p class="ray-results-note" id="ray-hit-cell-note" hidden>The hit lies in a tested cell beyond the recorded candidate blocks.</p>
                 <p class="ray-results-note" id="ray-profile-unavailable" role="status" hidden></p>
-                <div id="ray-summary-panel">
+                <section id="ray-summary-panel" class="ray-results-section" aria-labelledby="ray-summary-title">
+                    <h3 id="ray-summary-title">Summary</h3>
                     <table class="ray-summary" aria-label="Ray traversal summary">
                         <tbody>
                             <tr class="ray-summary-total"><th scope="row">Visited blocks</th><td id="ray-visited-blocks"></td></tr>
@@ -350,7 +362,11 @@
                             <tr><th scope="row" title="Occupancy-map and distance-map fetches combined.">Block fetches</th><td id="ray-skip-fetches"></td></tr>
                         </tbody>
                     </table>
-                </div>
+                </section>
+                <section class="ray-results-section" aria-labelledby="ray-color-key-title">
+                    <h3 id="ray-color-key-title">Color codes</h3>
+                    <ul id="ray-path-legend" class="ray-path-legend" role="list"></ul>
+                </section>
             </div>
         </aside>
         <footer class="workstation-status" aria-label="Rendering status">

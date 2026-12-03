@@ -8,7 +8,12 @@ export const rgbaChannels = 4
 
 // Keep these values aligned with capture_ray.glsl.
 const rejectedCellKind = 6
-const intervalKinds = { 1: 'skipRegions', 3: 'candidateBlocks', 4: 'testedCells', [rejectedCellKind]: 'testedCells' }
+const intervalKinds = {
+    1: ['skipRegions', 'skip'],
+    3: ['candidateBlocks', 'block'],
+    4: ['testedCells', 'cell'],
+    [rejectedCellKind]: ['testedCells', 'rejected'],
+}
 const traceSampleKind = 5
 const boundsTolerance = 1e-4
 
@@ -40,7 +45,7 @@ export function decodeRayCapture({ data, width }, settings, spacing)
             occupancyFetches: value(1, 1, 1),
             distanceFetches: value(1, 1, 2),
         },
-        skipRegions: [], candidateBlocks: [], testedCells: [], traceSamples: [],
+        skipRegions: [], candidateBlocks: [], testedCells: [], traceSamples: [], steps: [],
     }
     const eventCount = value(1, 0, 0)
     for (let index = 0; index < eventCount; index++)
@@ -50,24 +55,32 @@ export function decodeRayCapture({ data, width }, settings, spacing)
         const entry = value(column, 1, 3)
         if (kind === traceSampleKind)
         {
-            ray.traceSamples.push({ position: vector(column, 0), distance: entry })
+            const sample = { kind: 'sample', position: vector(column, 0), distance: entry }
+            ray.traceSamples.push(sample)
+            ray.steps.push(sample)
             continue
         }
 
+        const interval = intervalKinds[kind]
+        if (!interval) continue
+        const [region, stepKind] = interval
         const exit = value(column, 2, 3)
-        const region = intervalKinds[kind]
-        // A cell or block beginning at the hit still contributes its wireframe.
-        const candidateAtHit = region !== 'skipRegions' && hitState === 1 && entry === end
-        const records = ray[region]
-        if (!records || (entry >= end && !candidateAtHit) || exit <= ray.start) continue
-        records.push({
+        const record = {
+            kind: stepKind,
             minimum: vector(column, 0).toArray(),
             maximum: vector(column, 1).toArray(),
             coords: vector(column, 2).toArray(),
-            entry, exit: Math.min(exit, end),
+            entry, exit,
             bernsteinRejected: kind === rejectedCellKind,
-        })
+        }
+        // Keep GPU event order and candidate intervals for stepping. The overview stops at the refined hit.
+        ray.steps.push(record)
+        const candidateAtHit = region !== 'skipRegions' && hitState === 1 && entry === end
+        if ((entry >= end && !candidateAtHit) || exit <= ray.start) continue
+        ray[region].push(exit > end ? { ...record, exit: end } : record)
     }
+    if (hitState === 1) ray.steps.push({ kind: 'hit', position: ray.hit, distance: end })
+    else if (hitState === 0) ray.steps.push({ kind: 'exit', distance: end })
 
     Object.assign(ray, traversalSpans(ray))
     ray.uniqueBlocks = distinctRegions(ray.candidateBlocks)
