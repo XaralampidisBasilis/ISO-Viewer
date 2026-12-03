@@ -56,12 +56,12 @@ export default class RayInspectionResults
             'ray-visited-cells': ray.usesCells ? cellVisits : null,
             'ray-cells': dda ? cellVisits - bernsteinRejections : null,
             'ray-rejected-cells': dda && ray.bernsteinEnabled ? bernsteinRejections : null,
-            'ray-traces': ray.uniformStepping ? ray.traceSamples.length : '-',
+            'ray-traces': ray.uniformStepping ? ray.traceSamples.length : null,
             'ray-fetches': volumeFetches + skipFetches,
             'ray-volume-fetches': volumeFetches,
             'ray-skip-fetches': ray.skippingEnabled ? skipFetches : null,
         }
-        for (const [id, value] of Object.entries(values)) this.elements[id].textContent = value?.toLocaleString() ?? ''
+        for (const [id, value] of Object.entries(values)) this.elements[id].textContent = value?.toLocaleString() ?? '-'
     }
 
     showProfile(ray, profile, spans, tuning)
