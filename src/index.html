@@ -289,17 +289,12 @@
                             <p id="ray-inspection-status" role="status">Select ray, then click the scan. Rotate to inspect the path.</p>
                             <div class="ray-traversal-options" role="group" aria-label="Traversal display">
                                 <label class="check-setting"><input type="checkbox" data-config="surfaceVisible" checked> Show surface</label>
-                                <div role="group" aria-labelledby="ray-block-skipping-label">
-                                    <label class="check-setting" id="ray-block-skipping-label" title="Show occupied blocks and skipped space on the selected ray."><input type="checkbox" data-ray-option="blockSkipping"> Space skipping</label>
-                                    <label class="check-setting ray-option-detail" title="Show the starting block and highlight its ray segment in larger distance-map skips."><input type="checkbox" data-ray-option="skipStartBlocks"> Show block</label>
-                                </div>
-                                <div role="group" aria-labelledby="ray-cell-traversal-label">
-                                    <label class="check-setting" id="ray-cell-traversal-label"><input type="checkbox" data-ray-option="cellTraversal"> Cell traversal</label>
-                                    <label class="check-setting ray-option-detail" title="Highlight cells and ray segments rejected by the Bernstein test."><input type="checkbox" data-ray-option="highlightRejections"> Show rejections</label>
-                                </div>
-                                <label class="check-setting"><input type="checkbox" data-ray-option="traceSampling"> Ray sampling</label>
-                                <label class="check-setting"><input type="checkbox" data-ray-option="fills"> Fills</label>
-                                <label class="check-setting"><input type="checkbox" data-ray-option="crossings"> Crossings</label>
+                                <label class="check-setting" title="Show occupied blocks and skipped space on the selected ray."><input type="checkbox" data-ray-option="blockSkipping"> Show space skipping</label>
+                                <label class="check-setting"><input type="checkbox" data-ray-option="cellTraversal"> Show cell traversal</label>
+                                <label class="check-setting"><input type="checkbox" data-ray-option="traceSampling"> Show trace samples</label>
+                                <label class="check-setting"><input type="checkbox" data-ray-option="crossings"> Show crossing points</label>
+                                <label class="check-setting" title="Show the empty block where each skip starts and highlight its ray segment."><input type="checkbox" data-ray-option="skipStartBlocks"> Highlight start blocks</label>
+                                <label class="check-setting" title="Highlight cells and ray segments rejected by the Bernstein test."><input type="checkbox" data-ray-option="highlightRejections"> Highlight rejected cells</label>
                             </div>
                         </div>
                     </section>
@@ -325,15 +320,6 @@
                 <button type="button" id="toggle-ray-results" aria-expanded="true" aria-controls="ray-results-body" aria-label="Collapse ray results" title="Collapse ray results">▸</button>
             </header>
             <div class="ray-results-body" id="ray-results-body">
-                <details id="ray-steps" class="ray-steps" hidden>
-                    <summary>Traverse ray</summary>
-                    <div class="ray-step-controls">
-                        <button type="button" id="ray-step-previous">Previous</button>
-                        <span id="ray-step-count"></span>
-                        <button type="button" id="ray-step-next">Next</button>
-                    </div>
-                    <input type="range" id="ray-step-scrubber" aria-label="Traversal step" min="1" max="1" value="1">
-                </details>
                 <div id="profile-panel" hidden>
                     <div class="ray-profile-plot">
                         <canvas id="ray-profile" width="480" height="244" role="img"></canvas>
@@ -344,10 +330,60 @@
                         <div class="profile-axis-label">Distance (mm)</div>
                     </div>
                 </div>
+                <details id="ray-steps" class="ray-steps" hidden>
+                    <summary>Traverse ray</summary>
+                    <input type="range" id="ray-step-scrubber" aria-label="Traversal step" min="1" max="1" value="1">
+                    <div class="ray-step-controls">
+                        <div class="ray-step-buttons">
+                            <button type="button" id="ray-step-previous" aria-label="Previous event" title="Previous event">‹</button>
+                            <button type="button" id="ray-step-play" aria-label="Play traversal" title="Play traversal" disabled></button>
+                            <button type="button" id="ray-step-next" aria-label="Next event" title="Next event">›</button>
+                        </div>
+                        <span id="ray-step-count"></span>
+                        <div class="ray-step-buttons ray-step-settings">
+                            <details id="ray-step-mode" class="ray-step-menu">
+                                <summary aria-label="Playback mode: Back and forth" title="Playback mode: Back and forth">
+                                    <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <defs>
+                                            <path id="ray-mode-icon-bounce" d="M3 9h18m-4-4 4 4-4 4M21 15H3m4-4-4 4 4 4"/>
+                                            <path id="ray-mode-icon-repeat" d="M3 9h18m-4-4 4 4-4 4M3 17h18m-4-4 4 4-4 4"/>
+                                            <path id="ray-mode-icon-once" d="M3 9h18m-4-4 4 4-4 4m-9 2 2-1v6"/>
+                                        </defs>
+                                        <use href="#ray-mode-icon-bounce"/>
+                                    </svg>
+                                </summary>
+                                <fieldset aria-label="Playback mode">
+                                    <label title="Back and forth">
+                                        <input type="radio" name="ray-playback-mode" value="bounce" aria-label="Back and forth" checked>
+                                        <svg aria-hidden="true" viewBox="0 0 24 24"><use href="#ray-mode-icon-bounce"/></svg>
+                                    </label>
+                                    <label title="Repeat forward">
+                                        <input type="radio" name="ray-playback-mode" value="repeat" aria-label="Repeat forward">
+                                        <svg aria-hidden="true" viewBox="0 0 24 24"><use href="#ray-mode-icon-repeat"/></svg>
+                                    </label>
+                                    <label title="Play once">
+                                        <input type="radio" name="ray-playback-mode" value="once" aria-label="Play once">
+                                        <svg aria-hidden="true" viewBox="0 0 24 24"><use href="#ray-mode-icon-once"/></svg>
+                                    </label>
+                                </fieldset>
+                            </details>
+                            <details id="ray-step-speed" class="ray-step-menu ray-step-speed">
+                                <summary aria-label="Playback speed: 1×" title="Playback speed"><span>1×</span></summary>
+                                <fieldset aria-label="Playback speed">
+                                    <label><input type="radio" name="ray-playback-speed" value="0.25">0.25×</label>
+                                    <label><input type="radio" name="ray-playback-speed" value="0.5">0.5×</label>
+                                    <label><input type="radio" name="ray-playback-speed" value="1" checked>1×</label>
+                                    <label><input type="radio" name="ray-playback-speed" value="1.5">1.5×</label>
+                                    <label><input type="radio" name="ray-playback-speed" value="2">2×</label>
+                                </fieldset>
+                            </details>
+                        </div>
+                    </div>
+                </details>
                 <p class="ray-results-note" id="ray-hit-cell-note" hidden>The hit lies in a tested cell beyond the recorded candidate blocks.</p>
                 <p class="ray-results-note" id="ray-profile-unavailable" role="status" hidden></p>
-                <section id="ray-summary-panel" class="ray-results-section" aria-labelledby="ray-summary-title">
-                    <h3 id="ray-summary-title">Summary</h3>
+                <details id="ray-summary-panel" class="ray-results-section">
+                    <summary>Summary</summary>
                     <table class="ray-summary" aria-label="Ray traversal summary">
                         <tbody>
                             <tr class="ray-summary-total"><th scope="row">Visited blocks</th><td id="ray-visited-blocks"></td></tr>
@@ -356,17 +392,20 @@
                             <tr class="ray-summary-total"><th scope="row">Visited cells</th><td id="ray-visited-cells"></td></tr>
                             <tr><th scope="row" title="DDA cell visits that reached the intersection test.">Tested cells</th><td id="ray-cells"></td></tr>
                             <tr><th scope="row" title="DDA cell visits rejected by the Bernstein test.">Rejected cells</th><td id="ray-rejected-cells"></td></tr>
-                            <tr class="ray-summary-total"><th scope="row" title="Includes the initial samples used to seed a run.">Ray samples</th><td id="ray-traces"></td></tr>
+                            <tr class="ray-summary-total"><th scope="row" title="Includes the initial samples used to seed a run.">Visited traces</th><td id="ray-traces"></td></tr>
                             <tr class="ray-summary-total"><th scope="row" title="Instrumented volume, occupancy, and distance sampling calls during traversal.">Texture fetches</th><td id="ray-fetches"></td></tr>
                             <tr><th scope="row">Volume fetches</th><td id="ray-volume-fetches"></td></tr>
                             <tr><th scope="row" title="Occupancy-map and distance-map fetches combined.">Block fetches</th><td id="ray-skip-fetches"></td></tr>
                         </tbody>
                     </table>
-                </section>
-                <section class="ray-results-section" aria-labelledby="ray-color-key-title">
-                    <h3 id="ray-color-key-title">Color codes</h3>
-                    <ul id="ray-path-legend" class="ray-path-legend" role="list"></ul>
-                </section>
+                </details>
+                <details class="ray-results-section">
+                    <summary>Color codes</summary>
+                    <div id="ray-path-legend" class="ray-path-legend">
+                        <ul aria-label="Space and blocks" role="list"></ul>
+                        <ul aria-label="Cells and samples" role="list"></ul>
+                    </div>
+                </details>
             </div>
         </aside>
         <footer class="workstation-status" aria-label="Rendering status">

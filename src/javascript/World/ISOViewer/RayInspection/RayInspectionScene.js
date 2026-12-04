@@ -7,7 +7,7 @@ import { rayColor, spanColorKeys } from './RayInspectionColors'
 
 const boundaryTolerance = 1e-5
 const layerNames = [
-    'skipRegions', 'skipRegionFill', 'skipStartBlocks', 'skipStartBlockFill',
+    'skipRegions', 'skipRegionFill', 'singleBlockSkips', 'singleBlockSkipFill', 'skipStartBlocks', 'skipStartBlockFill',
     'candidateBlocks', 'candidateBlockFill', 'testedCells', 'testedCellFill', 'rejectedCells', 'rejectedCellFill',
     'blockCrossings', 'skipCrossings', 'skipBlockCrossings', 'cellCrossings', 'clippingBounds', 'traceSamples',
     'path', 'extension', 'bounds', 'hit', 'hitLabel', 'labels', 'rayLabel', 'step',
@@ -99,11 +99,16 @@ export default class RayInspectionScene
             return positions
         }
 
-        this.addBoxFill('skipRegionFill', ray.skipRegions, skipColor, tuning.skipFill / 100)
+        const coincidentRegions = new Set(skipStartBlocks.map(block => block.coincidentRegion))
+        const singleBlockSkips = ray.skipRegions.filter(region => coincidentRegions.has(region))
+        const largerSkips = ray.skipRegions.filter(region => !coincidentRegions.has(region))
+        this.addBoxFill('skipRegionFill', largerSkips, skipColor, tuning.skipFill / 100)
+        this.addBoxFill('singleBlockSkipFill', singleBlockSkips, skipColor, tuning.skipFill / 100)
         this.addBoxFill('candidateBlockFill', ray.uniqueBlocks, candidateColor, tuning.candidateFill / 100)
         this.addBoxFill('testedCellFill', ray.uniqueTestedCells, testedColor, tuning.testedFill / 100)
         this.addBoxFill('rejectedCellFill', ray.uniqueRejectedCells, testedColor, tuning.testedFill / 100)
-        this.addLines('skipRegions', boxPositions(ray.skipRegions), skipColor, tuning.skipWidth, 10, tuning.skipOpacity / 100)
+        this.addLines('skipRegions', boxPositions(largerSkips), skipColor, tuning.skipWidth, 10, tuning.skipOpacity / 100)
+        this.addLines('singleBlockSkips', boxPositions(singleBlockSkips), skipColor, tuning.skipWidth, 10, tuning.skipOpacity / 100)
 
         this.addBoxFill('skipStartBlockFill', skipStartBlocks, skipStartColor, tuning.skipStartFill / 100)
         this.addLines('skipStartBlocks', boxPositions(skipStartBlocks), skipStartColor, tuning.skipStartWidth, 10.25, tuning.skipStartOpacity / 100)
@@ -118,13 +123,13 @@ export default class RayInspectionScene
     {
         const gridSize = this.dimensions.toArray()
         const blocks = []
-        for (const { coords, minimum, maximum, entry, exit } of ray.skipRegions)
+        for (const region of ray.skipRegions)
         {
+            const { coords, minimum, maximum, entry, exit } = region
             const startMinimum = coords.map((coord, axis) => THREE.MathUtils.clamp(coord * ray.blockSize - 0.5, 0, gridSize[axis]))
             const startMaximum = coords.map((coord, axis) => THREE.MathUtils.clamp((coord + 1) * ray.blockSize - 0.5, 0, gridSize[axis]))
-            // A single-block skip already has an outline and fill in the Empty Space layer.
             const coincident = startMinimum.every((value, axis) => value === minimum[axis] && startMaximum[axis] === maximum[axis])
-            if (!coincident) blocks.push({ minimum: startMinimum, maximum: startMaximum, entry, exit })
+            blocks.push({ minimum: startMinimum, maximum: startMaximum, entry, exit, coincidentRegion: coincident ? region : null })
         }
         return blocks
     }
@@ -230,7 +235,7 @@ export default class RayInspectionScene
         }
         this.addCrossings('blockCrossings', crossingPoints(ray.candidateBlocks.flatMap(({ entry, exit }) => [entry, exit])))
         this.addCrossings('skipCrossings', crossingPoints(ray.skipRegions.flatMap(({ entry, exit }) => [entry, exit])))
-        this.addCrossings('skipBlockCrossings', crossingPoints(emptyBlocks.flatMap(block =>
+        this.addCrossings('skipBlockCrossings', crossingPoints(emptyBlocks.filter(block => !block.coincidentRegion).flatMap(block =>
             boxCrossingDistances(ray.origin, ray.direction, block))))
 
         if (ray.usesCells)

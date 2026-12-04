@@ -43,7 +43,6 @@ export default class RayTraversalOverlay
             blockSkipping: true,
             cellTraversal: true,
             traceSampling: true,
-            fills: true,
             crossings: true,
             skipStartBlocks: false,
             highlightRejections: false,
@@ -73,15 +72,73 @@ export default class RayTraversalOverlay
         }, options)
         this.raySelect.addEventListener('change', () => this.activateRay(Number(this.raySelect.value)), options)
         this.elements['toggle-ray-results'].addEventListener('click', () =>
-            this.results.setExpanded(this.elements['ray-results-body'].hidden), options)
+        {
+            this.stopPlayback()
+            this.results.setExpanded(this.elements['ray-results-body'].hidden)
+        }, options)
         this.elements['ray-steps'].addEventListener('toggle', () =>
         {
+            if (!this.elements['ray-steps'].open) this.stopPlayback()
             this.syncStep()
             this.experience.invalidate()
         }, options)
-        this.elements['ray-step-previous'].addEventListener('click', () => this.setStep(this.activeRay?.stepIndex - 1), options)
-        this.elements['ray-step-next'].addEventListener('click', () => this.setStep(this.activeRay?.stepIndex + 1), options)
-        this.elements['ray-step-scrubber'].addEventListener('input', ({ target }) => this.setStep(target.valueAsNumber - 1), options)
+        this.elements['ray-step-play'].addEventListener('click', () => this.togglePlayback(), options)
+        const modeMenu = this.elements['ray-step-mode']
+        this.playbackMode = modeMenu.querySelector('input:checked').value
+        this.playbackDirection = 1
+        const modeButton = modeMenu.querySelector('summary')
+        const modeIcon = modeButton.querySelector('use')
+        modeMenu.addEventListener('change', ({ target }) =>
+        {
+            this.playbackMode = target.value
+            this.playbackDirection = 1
+            modeIcon.setAttribute('href', '#ray-mode-icon-' + target.value)
+            modeButton.title = 'Playback mode: ' + target.getAttribute('aria-label')
+            modeButton.setAttribute('aria-label', modeButton.title)
+        }, options)
+        const speedMenu = this.elements['ray-step-speed']
+        const speedButton = speedMenu.querySelector('summary')
+        this.playbackSpeed = Number(speedMenu.querySelector('input:checked').value)
+        speedMenu.addEventListener('change', ({ target }) =>
+        {
+            this.playbackSpeed = Number(target.value)
+            const label = target.value + '×'
+            speedButton.firstElementChild.textContent = label
+            speedButton.setAttribute('aria-label', 'Playback speed: ' + label)
+            if (this.playbackTimer !== undefined) this.startPlayback()
+        }, options)
+        for (const [menu, button] of [[modeMenu, modeButton], [speedMenu, speedButton]])
+        {
+            const close = () =>
+            {
+                menu.open = false
+                button.focus()
+            }
+            menu.addEventListener('click', ({ target }) =>
+            {
+                if (target.type === 'radio') close()
+            }, options)
+            menu.addEventListener('keydown', event =>
+            {
+                const confirm = event.key === 'Enter' && event.target.type === 'radio'
+                if (!menu.open || (event.key !== 'Escape' && !confirm)) return
+                event.preventDefault()
+                close()
+                event.stopPropagation()
+            }, options)
+            document.addEventListener('click', ({ target }) =>
+            {
+                if (menu.open && !menu.contains(target)) menu.open = false
+            }, options)
+        }
+        const seek = index =>
+        {
+            this.stopPlayback()
+            this.setStep(index)
+        }
+        this.elements['ray-step-previous'].addEventListener('click', () => seek(this.activeRay?.stepIndex - 1), options)
+        this.elements['ray-step-next'].addEventListener('click', () => seek(this.activeRay?.stepIndex + 1), options)
+        this.elements['ray-step-scrubber'].addEventListener('input', ({ target }) => seek(target.valueAsNumber - 1), options)
         this.panel.addEventListener('change', ({ target }) =>
         {
             const option = target.dataset.rayOption
@@ -178,6 +235,7 @@ export default class RayTraversalOverlay
     activateRay(index)
     {
         if (!this.rays[index] || index === this.activeIndex) return
+        this.stopPlayback()
         this.activeIndex = index
         this.setSelecting(false)
         this.results.setExpanded(true)
@@ -188,6 +246,7 @@ export default class RayTraversalOverlay
     removeActiveRay()
     {
         if (!this.activeRay) return
+        this.stopPlayback()
         this.rays[this.activeIndex] = null
         this.activeIndex = this.rays.findIndex(Boolean)
         this.setSelecting(false)
@@ -197,6 +256,7 @@ export default class RayTraversalOverlay
 
     reset()
     {
+        this.stopPlayback()
         this.rays.fill(null)
         this.activeIndex = -1
         this.pickStart = null
@@ -294,11 +354,10 @@ export default class RayTraversalOverlay
     syncLayers()
     {
         const { configs } = this.experience
-        const { MARCHING_METHOD, TRACE_SPACING, SKIPPING_ENABLED, SKIPPING_METHOD, BERNSTEIN_ENABLED } = this.viewer.material.defines
+        const { MARCHING_METHOD, TRACE_SPACING, SKIPPING_ENABLED, BERNSTEIN_ENABLED } = this.viewer.material.defines
         const dda = MARCHING_METHOD === 0
         const hasBlocks = SKIPPING_ENABLED === 1
         const hasCells = dda || TRACE_SPACING === 1
-        const hasStartBlocks = hasBlocks && SKIPPING_METHOD !== 0
         const blocks = hasBlocks && this.preferences.blockSkipping
         const cells = hasCells && this.preferences.cellTraversal
         const clippingBounds = configs.boundingBoxEnabled || configs.boundingBoxVisible
@@ -307,9 +366,8 @@ export default class RayTraversalOverlay
             blockSkipping: hasBlocks,
             cellTraversal: hasCells,
             traceSampling: MARCHING_METHOD === 1,
-            fills: blocks || cells,
             crossings: hasBlocks || hasCells || clippingBounds,
-            skipStartBlocks: hasStartBlocks,
+            skipStartBlocks: hasBlocks,
             highlightRejections: dda && BERNSTEIN_ENABLED === 1,
         }
         for (const input of this.displayControls)
@@ -321,16 +379,18 @@ export default class RayTraversalOverlay
 
         const starts = available.skipStartBlocks && this.preferences.skipStartBlocks
         const startWireframes = blocks && starts
-        const { fills, crossings } = this.preferences
+        const { crossings } = this.preferences
         const layers = this.scenes[this.activeIndex]?.layers
         if (layers)
         {
             layers.skipRegions.visible = layers.candidateBlocks.visible = blocks
-            layers.skipRegionFill.visible = layers.candidateBlockFill.visible = fills && blocks
+            layers.skipRegionFill.visible = layers.candidateBlockFill.visible = blocks
+            layers.singleBlockSkips.visible = blocks && !starts
+            layers.singleBlockSkipFill.visible = layers.singleBlockSkips.visible
             layers.skipStartBlocks.visible = startWireframes
-            layers.skipStartBlockFill.visible = fills && startWireframes
+            layers.skipStartBlockFill.visible = startWireframes
             layers.testedCells.visible = layers.rejectedCells.visible = cells
-            layers.testedCellFill.visible = layers.rejectedCellFill.visible = fills && cells
+            layers.testedCellFill.visible = layers.rejectedCellFill.visible = cells
             layers.blockCrossings.visible = layers.skipCrossings.visible = crossings && hasBlocks
             layers.skipBlockCrossings.visible = crossings && starts
             layers.cellCrossings.visible = crossings && hasCells
@@ -380,6 +440,7 @@ export default class RayTraversalOverlay
 
     captureRay(slot)
     {
+        if (slot === this.activeRay) this.stopPlayback()
         slot.dirty = false
         slot.capture = null
         slot.profile = null
@@ -437,6 +498,51 @@ export default class RayTraversalOverlay
         this.results.showProfile(capture, profile, spans, this.tuning)
     }
 
+    togglePlayback()
+    {
+        if (this.playbackTimer !== undefined) this.stopPlayback()
+        else this.startPlayback()
+    }
+
+    startPlayback()
+    {
+        const ray = this.activeRay
+        const last = (ray?.capture?.steps.length ?? 0) - 1
+        if (last < 1) return
+        if (ray.stepIndex === last && this.playbackTimer === undefined && this.playbackMode !== 'bounce') this.setStep(0)
+
+        const button = this.elements['ray-step-play']
+        button.toggleAttribute('data-playing', true)
+        button.title = 'Pause traversal'
+        button.setAttribute('aria-label', button.title)
+        clearInterval(this.playbackTimer)
+        this.playbackTimer = setInterval(() =>
+        {
+            const mode = this.playbackMode
+            if (mode === 'bounce')
+            {
+                if (ray.stepIndex === 0) this.playbackDirection = 1
+                if (ray.stepIndex === last) this.playbackDirection = -1
+                this.setStep(ray.stepIndex + this.playbackDirection)
+                return
+            }
+
+            const wrap = mode === 'repeat' && ray.stepIndex === last
+            this.setStep(wrap ? 0 : ray.stepIndex + 1)
+            if (ray.stepIndex === last && mode === 'once') this.stopPlayback()
+        }, 250 / this.playbackSpeed)
+    }
+
+    stopPlayback()
+    {
+        clearInterval(this.playbackTimer)
+        this.playbackTimer = undefined
+        const button = this.elements['ray-step-play']
+        button.toggleAttribute('data-playing', false)
+        button.title = 'Play traversal'
+        button.setAttribute('aria-label', button.title)
+    }
+
     setStep(index)
     {
         const active = this.activeRay
@@ -455,11 +561,13 @@ export default class RayTraversalOverlay
         const active = this.activeRay
         const ray = active?.capture
         const step = this.results.showTraversalStep(ray, active?.stepIndex ?? 0)
+        this.elements['ray-step-play'].disabled = !step || ray.steps.length < 2
         this.scenes[this.activeIndex]?.showStep(ray, step)
     }
 
     destroy()
     {
+        this.stopPlayback()
         this.setSelecting(false)
         this.results.syncVisibility({ visible: false, profile: false, profileError: false })
         for (const scene of this.scenes) scene.destroy()

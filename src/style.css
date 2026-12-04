@@ -324,25 +324,48 @@ progress { width: min(175px, 100%); height: 6px; accent-color: var(--accent); }
 .profile-axis-ticks span:last-child { transform: translateX(-100%); }
 .profile-axis-label { text-align: center; }
 .ray-steps summary { cursor: pointer; font-size: 12px; font-weight: 700; }
-.ray-step-controls { display: flex; justify-content: space-between; align-items: center; gap: 5px; margin-block: 6px 3px; }
-#ray-step-count { font: 12px var(--mono); white-space: nowrap; }
-#ray-step-scrubber { display: block; width: 100%; margin: 4px 0 6px; accent-color: var(--accent); }
-.ray-results-section { display: grid; gap: 9px; padding-top: 6px; border-top: 1px solid var(--border); }
-.ray-results-section h3 { margin: 0; font-size: 12px; }
+.ray-step-controls { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 6px; margin-block: 9px 5px; }
+.ray-step-buttons { display: flex; align-items: center; gap: 4px; }
+.ray-step-settings { justify-self: end; }
+.ray-results .ray-step-buttons button { display: grid; place-items: center; width: 24px; height: 24px; min-height: 0; padding: 0; font-size: 16px; line-height: 1; }
+#ray-step-previous, #ray-step-next { font-weight: 700; }
+.ray-step-menu > summary { display: grid; place-items: center; width: 24px; height: 24px; border: 1px solid var(--border); list-style: none; }
+.ray-step-menu > summary::-webkit-details-marker { display: none; }
+.ray-step-menu[open] > summary { border-color: var(--border-dark); background: var(--toolstrip); }
+.ray-step-menu fieldset { position: absolute; z-index: 1; inset-block-start: 100%; inset-inline-end: 0; display: grid; grid-auto-flow: column; grid-auto-columns: max-content; gap: 3px; margin: 3px 0 0; padding: 4px; border: 1px solid var(--border); background: var(--panel); }
+.ray-step-menu label { display: grid; place-items: center; min-inline-size: 26px; height: 26px; border: 1px solid var(--border); cursor: pointer; }
+.ray-step-menu label:has(input:checked) { border-color: var(--border-dark); background: var(--toolstrip); }
+.ray-step-menu label:has(input:focus-visible) { outline: 2px solid var(--accent); }
+.ray-step-menu input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+.ray-step-menu label svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#ray-step-count { font: 12px var(--mono); font-variant-numeric: tabular-nums; text-align: center; white-space: nowrap; }
+#ray-step-play::before {
+    content: "";
+    inline-size: 10px;
+    block-size: 10px;
+    background: currentColor;
+    clip-path: polygon(20% 0, 100% 50%, 20% 100%);
+}
+#ray-step-play[data-playing]::before {
+    background: linear-gradient(to right, currentColor 3px, transparent 3px 7px, currentColor 7px);
+    clip-path: none;
+}
+#ray-step-scrubber { display: block; width: 100%; min-width: 0; margin: 8px 0 0; accent-color: var(--accent); }
+.ray-step-speed > summary { width: auto; min-inline-size: 44px; padding-inline: 5px; font-weight: 400; }
+.ray-step-speed label { padding-inline: 4px; font-size: 12px; }
+.ray-results-section { padding-top: 6px; border-top: 1px solid var(--border); }
+.ray-results-section > summary { cursor: pointer; font-size: 12px; font-weight: 700; }
+.ray-results-section > summary + * { margin-block-start: 9px; }
 .ray-path-legend {
     display: grid;
-    grid-auto-flow: column;
-    grid-template-columns: repeat(2, minmax(max-content, 1fr));
-    grid-template-rows: repeat(3, auto);
-    gap: 4px 8px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    font-size: 11px;
-    line-height: 14px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    justify-items: center;
+    font-size: 12px;
+    line-height: 16px;
 }
+.ray-path-legend ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .ray-path-legend li { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
-.ray-path-legend li::before { content: ""; flex: none; inline-size: 8px; block-size: 8px; background: var(--ray-legend-color); }
+.ray-path-legend li::before { content: ""; flex: none; inline-size: 9px; block-size: 9px; background: var(--ray-legend-color); }
 .ray-path-legend .dot::before { border-radius: 50%; }
 .ray-summary { width: 100%; border-collapse: collapse; font-size: 12px; }
 .ray-summary :is(th, td) { padding: 5px 0; }

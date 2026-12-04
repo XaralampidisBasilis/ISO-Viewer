@@ -2,11 +2,11 @@ import { drawRayProfile, rayProfilePlot } from './RayIntensityProfile'
 
 const pathLegend = [
     ['Empty Space', 'skipColor', 'square', 'A region the shader skipped. A distance-map jump can cover several blocks.'],
-    ['Empty blocks', 'skipStartColor', 'square', 'The blocks where distance-map skips begin, shown with Show block.'],
+    ['Empty blocks', 'skipStartColor', 'square', 'The blocks where distance-map skips begin, shown with Highlight start blocks.'],
     ['Occupied blocks', 'candidateColor', 'square', 'Blocks where the shader proceeded to check for a hit.'],
-    ['Tested cells', 'testedColor', 'square', 'Cells visited during cell traversal. With Show rejections on, this color identifies the cells that reached the intersection check.'],
-    ['Rejected cells', 'rejectedColor', 'square', 'Cells ruled out by the Bernstein test and highlighted by Show rejections.'],
-    ['Ray samples', 'traceColor', 'dot', 'Positions where the GPU evaluated intensity during ray sampling.'],
+    ['Tested cells', 'testedColor', 'square', 'Cells visited during cell traversal. With Highlight rejected cells on, this color identifies the cells that reached the intersection check.'],
+    ['Rejected cells', 'rejectedColor', 'square', 'Cells ruled out by the Bernstein test and highlighted by Highlight rejected cells.'],
+    ['Visited traces', 'traceColor', 'dot', 'Positions where the GPU evaluated intensity during ray sampling.'],
 ]
 
 /** Updates the results dock from a decoded ray and its cached intensity profile. */
@@ -92,8 +92,8 @@ export default class RayInspectionResults
 
     showPathLegend(tuning)
     {
-        const legend = this.elements['ray-path-legend']
-        legend.replaceChildren(...pathLegend.map(([label, key, shape, explanation]) =>
+        const [blocks, fineTraversal] = this.elements['ray-path-legend'].children
+        const entries = pathLegend.map(([label, key, shape, explanation]) =>
         {
             const entry = document.createElement('li')
             entry.textContent = label
@@ -102,7 +102,9 @@ export default class RayInspectionResults
             entry.className = shape
             entry.style.setProperty('--ray-legend-color', tuning[key])
             return entry
-        }))
+        })
+        blocks.replaceChildren(...entries.slice(0, 3))
+        fineTraversal.replaceChildren(...entries.slice(3))
     }
 
     showTraversalStep(ray, index)

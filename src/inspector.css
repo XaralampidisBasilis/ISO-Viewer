@@ -90,21 +90,6 @@
 .ray-actions { display: flex; gap: 8px; }
 #ray-slots { display: grid; gap: 8px; }
 .ray-traversal-options { display: grid; gap: 10px; }
-.ray-option-detail {
-    position: relative;
-    padding-block: 5px;
-    padding-inline-start: 18px;
-}
-.ray-option-detail::before {
-    content: "";
-    position: absolute;
-    inset-block: 0 50%;
-    inset-inline-start: 6px;
-    inline-size: 7px;
-    border-inline-start: 1px solid var(--border);
-    border-block-end: 1px solid var(--border);
-    pointer-events: none;
-}
 #ray-inspection-status { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
 #ray-inspection-status:empty { display: none; }
 
