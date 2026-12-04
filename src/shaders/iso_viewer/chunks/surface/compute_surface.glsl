@@ -17,11 +17,13 @@ if (ray.span_distance <= 0.0) discard;
 }
 else hit.discarded = true;
 
-const vec3 wire_color = vec3(0.26, 0.88, 0.80);
+vec3 wire_color = u_occupancy_wireframe.color;
 
 // The wireframe traverses its own occupied bounds even when the surface ray misses.
 float extent = hit.discarded ? box.exit_distance : hit.distance;
-float wire_alpha = 0.62 * occupancyWireframe(extent, direction_dx, direction_dy);
+vec2 wire_coverage = occupancyWireframe(extent, direction_dx, direction_dy);
+float wire_alpha = max(u_occupancy_wireframe.opacity * wire_coverage.x,
+                       u_occupancy_wireframe.fill_opacity * wire_coverage.y);
 if (hit.discarded || SURFACE_VISIBLE == 0)
 {
     if (wire_alpha <= 0.0) discard;

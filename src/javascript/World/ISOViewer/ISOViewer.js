@@ -7,6 +7,7 @@ import Configs from '../../Utils/Configs'
 import { debugCounterReference, occupancyMapView } from '../../Utils/DebugViews'
 import { propagationBudgetActive, propagationMaximums } from '../../Utils/Propagation'
 import ISOMaterial from './ISOMaterial'
+import setupOccupancyWireframeTuning, { occupancyWireframeDefaults } from './OccupancyWireframeTuning'
 import RayTraversalOverlay, { rayColor } from './RayInspection/RayTraversalOverlay'
 
 export default class ISOViewer
@@ -18,6 +19,19 @@ export default class ISOViewer
         this.configs = experience.configs
         this.material = ISOMaterial()
         this.mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), this.material)
+        this.occupancyTuning = { ...occupancyWireframeDefaults }
+        setupOccupancyWireframeTuning(experience.gui.elements['occupancy-wireframe-tuning-panel'], this.occupancyTuning, changes =>
+        {
+            Object.assign(this.occupancyTuning, changes)
+            this.syncOccupancyWireframe()
+            experience.invalidate()
+        }, experience.abort.signal)
+        this.mesh.onBeforeRender = renderer =>
+        {
+            this.material.uniforms.u_occupancy_wireframe.value.pixel_ratio = renderer.getPixelRatio()
+        }
+        this.syncOccupancyWireframe()
+
         this.boxEdges = new THREE.EdgesGeometry(this.mesh.geometry)
         this.boxLineGeometry = new LineSegmentsGeometry().setPositions(Array.from(this.boxEdges.attributes.position.array))
         this.volumeBox = this.createBoxWireframe(rayColor, 1)
@@ -127,7 +141,7 @@ export default class ISOViewer
             DEBUG_ENABLED: Number(debugEnabled),
             DISCARDING_ENABLED: Number(!debugEnabled || surfaceDiagnostic),
             VARIATION_METHOD: configs.effectiveRootSolver,
-            PROPAGATION_ENABLED: Number(configs.propagationEnabled),
+            PROPAGATION_ENABLED: Number(configs.debugEnabled),
             MAX_CELLS: maxCellSegments,
             MAX_CELLS_IN_BLOCK: cellsPerBlock,
             MAX_TRACES: maxCellSegments * traceStepsPerCell,
@@ -153,6 +167,17 @@ export default class ISOViewer
             material.needsUpdate = true
         }
         this.rayOverlay.sync()
+    }
+
+    syncOccupancyWireframe()
+    {
+        const { color, width, opacity, fillOpacity } = this.occupancyTuning
+        const wireframe = this.material.uniforms.u_occupancy_wireframe.value
+        // The surface shader composes display colors without Three.js's output conversion.
+        wireframe.color.set(color).convertLinearToSRGB()
+        wireframe.width = width
+        wireframe.opacity = opacity / 100
+        wireframe.fill_opacity = fillOpacity / 100
     }
 
     syncShading()

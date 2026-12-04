@@ -32,6 +32,7 @@ out vec4 fragColor;
 #endif
 
 #if OCCUPANCY_WIREFRAME == 1
+#include "./chunks/uniforms/uniforms_occupancy_wireframe"
 #include "./chunks/occupancy/occupancy_wireframe"
 #endif
 

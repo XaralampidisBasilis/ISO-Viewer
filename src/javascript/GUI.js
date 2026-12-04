@@ -28,7 +28,6 @@ export default class GUI
         this.spaceButtons = Array.from(document.querySelectorAll('[data-space]'))
         this.cubeButtons = Array.from(document.querySelectorAll('[data-cube-overlay]'))
         this.listeners = new AbortController()
-        this.touchInput = matchMedia('(pointer: coarse)')
         this.setupDebugBrowser()
         this.setupMenu()
         this.setupFullscreen()
@@ -125,13 +124,12 @@ export default class GUI
         const { configs, world } = this.experience
         const { defines } = world.viewer.material
         const maximums = propagationMaximums(defines)
-        this.elements['debug-propagation-budgets'].hidden = !configs.propagationEnabled
 
         for (const { key, slider, input } of this.propagationFields)
         {
             const maximum = maximums[key]
             const budget = Math.min(configs.propagationBudgets[key] ?? maximum, maximum)
-            slider.disabled = input.disabled = !propagationBudgetActive(key, configs)
+            slider.disabled = input.disabled = !configs.debugEnabled || !propagationBudgetActive(key, configs)
             slider.max = input.max = String(maximum)
             slider.value = String(budget)
             if (budget === maximum) slider.setAttribute('aria-valuetext', 'Automatic')
@@ -506,7 +504,6 @@ export default class GUI
         {
             this.setDiagnosticView(Number(event.target.value))
         })
-        this.listen(this.touchInput, 'change', () => this.updateNavigationHelp())
         this.listen(this.elements['open-scan'], 'click', () => this.elements['scan-file'].click())
         this.listen(this.elements['scan-file'], 'change', event =>
         {
@@ -561,7 +558,6 @@ export default class GUI
                 configs.set(key, visible)
                 if (visible && key === 'occupancyWireframeVisible') this.setDiagnosticView(0)
             })
-        this.setupRenderingDetails()
         this.setupGpuBenchmark()
         this.syncCameraSphereTuning = setupCameraSphereTuning(this.elements['camera-sphere-tuning-panel'], renderer.cameraSphereArray,
             () => experience.invalidate(), this.listeners.signal)
@@ -601,11 +597,9 @@ export default class GUI
                 camera.setMode(mode)
                 for (const control of this.cameraButtons)
                     control.setAttribute('aria-pressed', String(control === button))
-                this.updateNavigationHelp()
             })
         }
 
-        this.updateNavigationHelp()
         this.updateViewSize()
         this.updateGpuBenchmark()
         this.sync()
@@ -660,32 +654,6 @@ export default class GUI
             else button.removeAttribute('aria-description')
         }
         this.updatePolynomialDebug()
-    }
-
-    setupRenderingDetails()
-    {
-        const details = this.elements['render-details']
-        const button = this.elements['render-details-toggle']
-        const popover = this.elements['render-readouts']
-        const setOpen = open =>
-        {
-            popover.hidden = !open
-            button.setAttribute('aria-expanded', String(open))
-            button.querySelector('span').textContent = open ? '▴' : '▾'
-        }
-
-        this.listen(button, 'click', () => setOpen(popover.hidden))
-        this.listen(document, 'click', event =>
-        {
-            if (!popover.hidden && !details.contains(event.target)) setOpen(false)
-        })
-        this.listen(document, 'keydown', event =>
-        {
-            if (event.defaultPrevented || event.key !== 'Escape' || popover.hidden) return
-            event.preventDefault()
-            setOpen(false)
-            button.focus()
-        })
     }
 
     setupGpuBenchmark()
@@ -762,15 +730,6 @@ export default class GUI
         if (readout.textContent !== size) readout.textContent = size
     }
 
-    updateNavigationHelp()
-    {
-        const fly = this.experience.camera.mode === 'fly'
-        const hint = this.touchInput.matches
-            ? (fly ? 'Drag to look · Pinch to zoom' : 'Drag to rotate · Pinch to zoom · Pan with two fingers')
-            : (fly ? 'Click the viewport to focus · WASD to move · R/F to rise or descend · Drag or use arrow keys to look · Q/E to roll · Hold Space for speed or Shift for precision' : 'Drag to rotate · Scroll to zoom · Right-drag to pan')
-        this.elements['navigation-help'].textContent = hint
-    }
-
     syncThreshold()
     {
         const value = this.experience.configs.isosurfaceValue.toFixed(3)
@@ -840,7 +799,6 @@ export default class GUI
         this.elements['volume-block-size'].textContent = [blockSize, blockSize, blockSize].join(' × ') + ' cells'
         this.elements['status-voxel-grid'].textContent = voxelGrid
         this.elements['status-block-grid'].textContent = blockGrid
-        this.elements['render-details'].hidden = false
         this.elements['open-volume-parameters'].disabled = false
         this.elements['empty-view'].hidden = !configs.surfaceVisible || computes.occupancyMap.boundingBox !== null || configs.effectiveDebugView !== 0
     }

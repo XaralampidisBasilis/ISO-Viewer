@@ -139,7 +139,7 @@ export default class Experience
             throw new Error('Wait for the camera to finish moving.')
 
         const { configs } = this
-        if (!configs.surfaceVisible || configs.effectiveDebugView || configs.propagationEnabled ||
+        if (!configs.surfaceVisible || configs.debugEnabled ||
             configs.occupancyWireframeVisible || configs.boundingBoxVisible || configs.volumeBoxVisible ||
             configs.rayInspectionVisible)
             throw new Error('Show the surface and turn off diagnostics, ray inspection, and wireframes.')

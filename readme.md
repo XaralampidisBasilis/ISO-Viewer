@@ -107,7 +107,7 @@ The debug views show how much work is performed for each pixel, including textur
 
 ![Per-pixel texture-fetch counts](static/images/cta-texture-fetches.webp)
 
-*Texture-fetch counts visualized with a color scale of 120. Controls → Debug → Counters.*
+*Texture-fetch counts visualized with a color scale of 120. Controls → Diagnostics → Counters.*
 
 ### What does the surface geometry look like?
 
@@ -123,7 +123,7 @@ Apart from regular surface shading, you can visualize the normal directions and 
 
 Use **Controls → Rendering** to change the reconstruction, traversal, and empty-space skipping methods. To check for missed intersections, compare against the same reconstruction and traversal with empty-space skipping and bounding-box clipping disabled.
 
-For performance experiments, keep the volume, rendered grid, camera, isovalue, and drawing-buffer size fixed. Disable diagnostic views, ray inspection, and wireframes. The **Camera sphere array** under **View** provides repeatable camera poses, and **Controls → Benchmarks** reports GPU rendering time, preprocessing time, and peak TensorFlow.js texture memory separately.
+For performance experiments, keep the volume, rendered grid, camera, isovalue, and drawing-buffer size fixed. Disable diagnostic views, ray inspection, and wireframes. The **Camera array** under **View** provides repeatable camera poses, and **Controls → Benchmarks** reports GPU rendering time, preprocessing time, and peak TensorFlow.js texture memory separately.
 
 ## Volume Data
 

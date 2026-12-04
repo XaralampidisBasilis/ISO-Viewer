@@ -47,7 +47,6 @@ export default class Configs extends EventEmitter
             traceSpacing: 'fixed',
             intersectionTest: 'uniformSamples',
             skippingStrategy: 'multipleBlocks',
-            propagationEnabled: false,
             propagationBudgets: {},
             skippingMethod: 'anisotropicDistance',
             colormap: 'ivory',

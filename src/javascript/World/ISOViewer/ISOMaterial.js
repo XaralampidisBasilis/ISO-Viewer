@@ -53,6 +53,14 @@ export default function()
 
         u_propagation: new THREE.Uniform({ groups: -1, blocks: -1, cells: -1, traces: -1 }),
 
+        u_occupancy_wireframe: new THREE.Uniform({
+            color: new THREE.Color(),
+            width: 1,
+            opacity: 1,
+            fill_opacity: 0,
+            pixel_ratio: 1,
+        }),
+
         u_debug: new THREE.Uniform
         ({
             option    : 0,

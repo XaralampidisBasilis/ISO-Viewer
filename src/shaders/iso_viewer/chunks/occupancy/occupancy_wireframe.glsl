@@ -1,5 +1,5 @@
-// Occupancy overlay for the surface pass. Accumulate block-edge coverage up to
-// the surface distance using screen derivatives of the ray.
+// Occupancy overlay for the surface pass. Keep the strongest block-edge and face
+// coverage up to the surface distance, without building up opacity across layers.
 
 float occupancyEdgeCoverage(float distance, ivec3 face_step, vec3 block_min, vec3 block_max,
                             vec3 direction_dx, vec3 direction_dy)
@@ -17,23 +17,24 @@ float occupancyEdgeCoverage(float distance, ivec3 face_step, vec3 block_min, vec
     vec3 slope = ray.direction * ray.inv_direction[axis];
     vec3 face_dx = distance * (direction_dx - direction_dx[axis] * slope);
     vec3 face_dy = distance * (direction_dy - direction_dy[axis] * slope);
-    vec3 pixel_width = min(abs(face_dx) + abs(face_dy), 0.2 * (block_max - block_min));
+    vec3 pixel_width = sqrt(face_dx * face_dx + face_dy * face_dy);
     vec3 edge_pixels = edge_distance / max(pixel_width, vec3(1e-5));
-    edge_pixels[axis] = 2.0;
-    return 1.0 - smoothstep(0.18, 0.82, mmin(edge_pixels));
+    float half_width = 0.5 * u_occupancy_wireframe.width * u_occupancy_wireframe.pixel_ratio;
+    edge_pixels[axis] = half_width + 1.0;
+    return 1.0 - smoothstep(half_width - 0.5, half_width + 0.5, mmin(edge_pixels));
 }
 
-float occupancyWireframe(float surface_distance, vec3 direction_dx, vec3 direction_dy)
+vec2 occupancyWireframe(float surface_distance, vec3 direction_dx, vec3 direction_dy)
 {
     ivec3 entry_step, bounds_exit_step;
     vec2 interval = intersectOccupiedBounds(entry_step, bounds_exit_step);
     float entry_distance = max(interval.x, 0.0);
     float end_distance = min(interval.y, surface_distance);
-    if (end_distance <= entry_distance) return 0.0;
+    if (end_distance <= entry_distance) return vec2(0.0);
     if (interval.x < 0.0) entry_step = ivec3(0);
 
     OccupancyBlockDDA dda = startOccupancyBlockDDA(entry_distance);
-    float coverage = 0.0;
+    vec2 coverage = vec2(0.0);
 
     for (int i = 0; i < MAX_BLOCKS; ++i)
     {
@@ -45,17 +46,19 @@ float occupancyWireframe(float surface_distance, vec3 direction_dx, vec3 directi
             occupiedBlockBounds(dda.coords, block_min, block_max);
 
             // Take the maximum so neighboring blocks do not darken shared edges.
-            coverage = max(coverage, occupancyEdgeCoverage(entry_distance, entry_step, block_min, block_max,
-                                                           direction_dx, direction_dy));
+            coverage.x = max(coverage.x, occupancyEdgeCoverage(entry_distance, entry_step, block_min, block_max,
+                                                               direction_dx, direction_dy));
+            if (any(notEqual(entry_step, ivec3(0)))) coverage.y = 1.0;
             float face_exit = min(exit_distance, interval.y);
             // Include exit faces up to the surface distance.
             if (face_exit <= end_distance)
             {
                 ivec3 face_step = exit_distance <= interval.y ? exit_step : bounds_exit_step;
-                coverage = max(coverage, occupancyEdgeCoverage(face_exit, face_step, block_min, block_max,
-                                                               direction_dx, direction_dy));
+                coverage.x = max(coverage.x, occupancyEdgeCoverage(face_exit, face_step, block_min, block_max,
+                                                                   direction_dx, direction_dy));
+                if (any(notEqual(face_step, ivec3(0)))) coverage.y = 1.0;
             }
-            if (coverage >= 1.0) break;
+            if (coverage.x >= 1.0) break;
         }
 
         if (exit_distance >= end_distance) break;

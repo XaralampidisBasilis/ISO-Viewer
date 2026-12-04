@@ -54,7 +54,7 @@
 .check-setting input { margin: 0; accent-color: var(--accent); }
 .settings-error { margin: 0; padding: 7px 14px; color: var(--error); font-size: 12px; }
 
-#debug-propagation-budgets { display: grid; gap: 10px; }
+#debug-propagation-budgets { display: grid; gap: 10px; margin-block-start: 9px; }
 .propagation-budget { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 8px; }
 .propagation-budget:has(input[disabled]) { opacity: 0.65; }
 .propagation-budget label { color: var(--text); font-size: 12px; }
@@ -94,6 +94,8 @@
 #ray-inspection-status:empty { display: none; }
 
 #debug-options { display: grid; gap: 10px; }
+.diagnostic-limits { padding-block: 6px; }
+.diagnostic-limits > summary { cursor: pointer; font-size: 12px; font-weight: 700; }
 .debug-views { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.22fr); align-items: start; gap: 8px; min-width: 0; }
 .debug-categories { display: grid; align-content: start; gap: 1px; min-width: 0; padding-right: 7px; border-right: 1px solid var(--border); }
 .debug-variable-panels { min-width: 0; padding: 5px; border: 1px solid var(--border); background: var(--field); }

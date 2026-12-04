@@ -50,13 +50,13 @@
                     </div>
                     <div class="menu-group" role="group" aria-label="Camera helpers">
                         <button type="button" id="cube-overlay-orientation" data-cube-overlay="orientation" aria-pressed="false" aria-describedby="orientation-status" disabled>Orientation cube</button>
-                        <button type="button" id="toggle-benchmark-camera-sphere" data-cube-overlay="benchmarks" aria-controls="benchmark-camera-control" aria-pressed="false" disabled>Camera sphere array</button>
+                        <button type="button" id="toggle-benchmark-camera-sphere" data-cube-overlay="benchmarks" aria-controls="benchmark-camera-control" aria-pressed="false" disabled>Camera array</button>
                         <p class="field-note" id="orientation-status" hidden>Patient orientation is unavailable for this scan.</p>
                     </div>
                     <div class="menu-group" role="group" aria-label="Overlays">
-                        <button type="button" id="toggle-occupancy-wireframe" aria-pressed="false" disabled>Occupancy wireframe</button>
-                        <button type="button" id="toggle-bounding-box" aria-pressed="false" disabled>Bounding box</button>
                         <button type="button" id="toggle-volume-box" aria-pressed="false" disabled>Volume box</button>
+                        <button type="button" id="toggle-bounding-box" aria-pressed="false" disabled>Bounding box</button>
+                        <button type="button" id="toggle-occupancy-wireframe" aria-pressed="false" disabled>Occupancy wireframe</button>
                     </div>
                 </div>
             </details>
@@ -66,7 +66,7 @@
                     <button type="button" data-control-panel="shading-panel" aria-controls="shading-panel">Shading</button>
                     <button type="button" data-control-panel="render-panel" aria-controls="render-panel" aria-current="true">Rendering</button>
                     <button type="button" data-control-panel="ray-inspection-panel" aria-controls="ray-inspection-panel">Ray inspection</button>
-                    <button type="button" data-control-panel="debug-panel" aria-controls="debug-panel">Debug</button>
+                    <button type="button" data-control-panel="debug-panel" aria-controls="debug-panel">Diagnostics</button>
                     <button type="button" data-control-panel="benchmarks-panel" aria-controls="benchmarks-panel">Benchmarks</button>
                 </div>
             </details>
@@ -74,6 +74,7 @@
                 <summary>Help</summary>
                 <div class="menu-panel">
                     <button type="button" id="open-volume-parameters" data-dialog="volume-dialog" disabled>Volume parameters</button>
+                    <button type="button" data-dialog="camera-controls-dialog">Camera controls</button>
                     <button type="button" id="open-research" data-dialog="research-dialog">About the research</button>
                 </div>
             </details>
@@ -82,13 +83,14 @@
                 <div class="menu-panel">
                     <button type="button" data-control-panel="camera-sphere-tuning-panel" aria-controls="camera-sphere-tuning-panel">Camera sphere</button>
                     <button type="button" data-control-panel="ray-inspection-tuning-panel" aria-controls="ray-inspection-tuning-panel">Ray inspection</button>
+                    <button type="button" data-control-panel="occupancy-wireframe-tuning-panel" aria-controls="occupancy-wireframe-tuning-panel">Occupancy wireframe</button>
                 </div>
             </details>
         </nav>
         <input id="scan-file" type="file" accept=".nii,.nii.gz,.nrrd,.mha" aria-label="Choose a scalar volume" hidden>
         <section class="viewer" aria-label="Interactive volume viewer">
             <div class="viewport" id="viewport">
-                <canvas class="webgl" tabindex="0" aria-label="3D rendering of the current scan" aria-describedby="navigation-help"></canvas>
+                <canvas class="webgl" tabindex="0" aria-label="3D rendering of the current scan" aria-description="See Camera controls in the Help menu."></canvas>
                 <div class="viewport-actions navigation-actions" role="group" aria-label="View controls">
                     <button type="button" id="fit-view" title="Fit scan at the current angle" disabled>Fit</button>
                     <button type="button" id="reset-view" title="Restore the startup angle and fit the scan" disabled>Reset</button>
@@ -96,7 +98,7 @@
                 <div id="orientation-control" class="camera-helper" role="group" aria-label="Align camera to patient orientation" hidden>
                     <canvas id="orientation-cube" width="320" height="320" aria-hidden="true" hidden></canvas>
                 </div>
-                <div id="benchmark-camera-control" class="camera-helper" role="group" aria-label="Camera sphere array" hidden>
+                <div id="benchmark-camera-control" class="camera-helper" role="group" aria-label="Camera array" hidden>
                     <canvas id="benchmark-camera-sphere" width="320" height="320" aria-hidden="true"></canvas>
                 </div>
                 <div class="loading" id="loading" role="status" aria-live="polite">
@@ -161,7 +163,7 @@
                                     <option value="0">Surface</option>
                                     <option value="459">Normals</option>
                                     <option value="462">Curvature</option>
-                                    <option value="debug" disabled hidden>Debug diagnostic</option>
+                                    <option value="debug" disabled hidden>Diagnostic view</option>
                                 </select>
                             </label>
                             <label class="select-setting">Colormap
@@ -234,6 +236,13 @@
                         <div class="tuning-fields"></div>
                     </section>
 
+                    <section class="control-panel" id="occupancy-wireframe-tuning-panel" aria-labelledby="occupancy-wireframe-tuning-heading" hidden>
+                        <h2 id="occupancy-wireframe-tuning-heading" tabindex="-1">Occupancy wireframe tuning</h2>
+                        <p class="tuning-note">Session only. Enable Occupancy wireframe in View to preview changes.</p>
+                        <button type="button" class="tuning-reset" id="reset-occupancy-wireframe-tuning">Reset defaults</button>
+                        <div class="tuning-fields"></div>
+                    </section>
+
                     <section class="control-panel" id="benchmarks-panel" aria-labelledby="benchmarks-heading" hidden>
                         <h2 id="benchmarks-heading" tabindex="-1">Benchmarks</h2>
                         <div class="benchmark-toggles">
@@ -300,16 +309,18 @@
                     </section>
 
                     <section class="control-panel" id="debug-panel" aria-labelledby="debug-heading" hidden>
-                        <h2 id="debug-heading" tabindex="-1">Debug</h2>
-                        <label class="check-setting"><input type="checkbox" id="debug-enabled" data-config="debugEnabled" aria-controls="debug-options"> Enable debug</label>
+                        <h2 id="debug-heading" tabindex="-1">Diagnostics</h2>
+                        <label class="check-setting"><input type="checkbox" id="debug-enabled" data-config="debugEnabled" aria-controls="debug-options"> Enable diagnostics</label>
                         <div id="debug-options" hidden>
                             <div class="debug-views" id="debug-views" role="group" aria-label="Diagnostics"></div>
                             <label class="select-setting" id="polynomial-coefficient-control" hidden>Term
                                 <select id="polynomial-coefficient"></select>
                             </label>
+                            <details class="diagnostic-limits">
+                                <summary>Limits</summary>
+                                <div id="debug-propagation-budgets"></div>
+                            </details>
                         </div>
-                        <label class="check-setting"><input type="checkbox" data-config="propagationEnabled" aria-controls="debug-propagation-budgets"> Enable budget</label>
-                        <div id="debug-propagation-budgets" hidden></div>
                     </section>
                 </fieldset>
             </form>
@@ -409,19 +420,11 @@
             </div>
         </aside>
         <footer class="workstation-status" aria-label="Rendering status">
-            <p id="navigation-help">Drag to rotate · Scroll or pinch to zoom · Right-drag to pan</p>
-            <div class="render-details" id="render-details" hidden>
-                <button type="button" id="render-details-toggle" aria-expanded="false" aria-controls="render-readouts">
-                    Rendering details <span aria-hidden="true">▾</span>
-                </button>
-                <section class="render-readouts" id="render-readouts" aria-labelledby="render-details-toggle" hidden>
-                    <dl class="grid-readouts">
-                        <div><dt>Voxel grid</dt><dd id="status-voxel-grid"></dd></div>
-                        <div><dt>Block grid</dt><dd id="status-block-grid"></dd></div>
-                        <div title="Actual WebGL drawing-buffer size"><dt>Draw buffer</dt><dd id="status-view-size">—</dd></div>
-                    </dl>
-                </section>
-            </div>
+            <dl class="grid-readouts">
+                <div><dt>Voxel grid</dt><dd id="status-voxel-grid">—</dd></div>
+                <div><dt>Block grid</dt><dd id="status-block-grid">—</dd></div>
+                <div title="Actual WebGL drawing-buffer size"><dt>Draw buffer</dt><dd id="status-view-size">—</dd></div>
+            </dl>
         </footer>
     </main>
 
@@ -437,6 +440,30 @@
             <div><dt>Block size</dt><dd class="volume-measurement" id="volume-block-size"></dd></div>
         </dl>
         <p id="volume-resampling" hidden>This volume is rendered at reduced resolution.</p>
+    </dialog>
+
+    <dialog id="camera-controls-dialog" aria-labelledby="camera-controls-title">
+        <form method="dialog"><button class="dialog-close" aria-label="Close camera controls">×</button></form>
+        <h2 id="camera-controls-title">Camera controls</h2>
+        <section>
+            <h3>Trackball</h3>
+            <p>The default mode rotates the camera around a pivot and allows the scan to roll as you drag.</p>
+            <dl class="camera-control-bindings">
+                <div><dt>Mouse</dt><dd>Left-drag to rotate, right-drag to pan, and scroll or middle-drag to zoom.</dd></div>
+                <div><dt>Keyboard + mouse</dt><dd>Hold <kbd>A</kbd> and drag to rotate, <kbd>S</kbd> and drag to zoom, or <kbd>D</kbd> and drag to pan. Each key sets the action for any mouse button.</dd></div>
+                <div><dt>Touch</dt><dd>Drag with one finger to rotate. Pinch to zoom or drag with two fingers to pan.</dd></div>
+            </dl>
+        </section>
+        <section>
+            <h3>Fly</h3>
+            <p>Use first-person navigation to move around or through the scan. Click the viewport to activate the keyboard controls.</p>
+            <dl class="camera-control-bindings">
+                <div><dt>Mouse</dt><dd>Left-drag to look around or right-drag to pan.</dd></div>
+                <div><dt>Keyboard</dt><dd><kbd>W</kbd>/<kbd>S</kbd> move forward and back, <kbd>A</kbd>/<kbd>D</kbd> move left and right, and <kbd>R</kbd>/<kbd>F</kbd> rise and descend. Use the arrow keys to look around and <kbd>Q</kbd>/<kbd>E</kbd> to roll. Hold <kbd>Space</kbd> to move faster or <kbd>Shift</kbd> for precision.</dd></div>
+                <div><dt>Touch</dt><dd>Drag with one finger to look around. Pinch to zoom or drag with two fingers to pan.</dd></div>
+            </dl>
+        </section>
+        <p>Switch modes in <strong>View</strong>. Select a preset on the <strong>Orientation cube</strong> or <strong>Camera array</strong> to align the view. Use <strong>Fit</strong> to frame the scan at the current angle or <strong>Reset</strong> to restore the opening view.</p>
     </dialog>
 
     <dialog id="research-dialog" aria-labelledby="research-title">
